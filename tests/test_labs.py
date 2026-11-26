@@ -47,3 +47,19 @@ def test_removal_csv_is_bounded_and_uses_rolls_only():
     assert len(parse_removal_csv(('roll_number\n' + '\n'.join(str(i) for i in range(1000))).encode())) == 1000
     with pytest.raises(ValueError, match='1000'):
         parse_removal_csv(('roll_number\n' + '\n'.join(str(i) for i in range(1001))).encode())
+
+
+def test_blocked_ips_normalization_and_denied_access(monkeypatch):
+    from cjudge.labs import binding
+    assert binding.normalize_blocked_ips(['192.0.2.1', '::ffff:192.0.2.1', '2001:0db8::1']) == [
+        '192.0.2.1', '2001:db8::1']
+    for invalid in ['192.0.2.0/24', 'bad', 'fe80::1%eth0']:
+        with pytest.raises(LabError, match='individual IPv4'):
+            binding.normalize_blocked_ips([invalid])
+    monkeypatch.setattr(binding.labs, 'enrollment', lambda *args, **kwargs: {
+        'binding_hash': 'bound', 'last_ip': '192.0.2.1'})
+    for enter in (True, False):
+        with pytest.raises(LabError, match='blocked from your IP') as exc:
+            binding.access(None, {'id': 'lab', 'blocked_ips': ['192.0.2.1']},
+                           'student', None, None, '192.0.2.1', enter=enter, readonly=not enter)
+        assert exc.value.status == 403

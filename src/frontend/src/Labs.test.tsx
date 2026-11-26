@@ -625,3 +625,27 @@ test('roster removal controls disappear when the lab starts', async () => {
   expect(screen.queryByLabelText('Select A')).toBeNull();
   expect(screen.queryByLabelText(/Remove roster CSV/)).toBeNull();
 });
+
+test('admin can save or clear blocked IPs during a running lab', async () => {
+  live();
+  let lab = { ...summary, phase: 'Running', version: 1, strict_ip: false, blocked_ips: ['192.0.2.1'], first_released_at: null, tasks: [], pdfs: [], students: [], announcements: [] };
+  const fetchMock = vi.fn(async (path: string, options?: RequestInit) => {
+    if (options?.method === 'PUT') {
+      lab = { ...lab, version: lab.version + 1, blocked_ips: JSON.parse(String(options.body)).blocked_ips };
+    }
+    return { ok: true, status: 200, json: async () => path.endsWith('/marks') ? [] : lab };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  renderRoute(<AdminLabs csrf="csrf" />, '/admin/labs/lab');
+  const input = await screen.findByLabelText('Blocked student IPs');
+  expect((input as HTMLTextAreaElement).value).toBe('192.0.2.1');
+  fireEvent.change(input, { target: { value: '192.0.2.2\n2001:db8::1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save blocked IPs' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/admin/labs/lab/blocked-ips', expect.objectContaining({
+    method: 'PUT', body: JSON.stringify({ version: 1, blocked_ips: ['192.0.2.2', '2001:db8::1'] })
+  })));
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Save blocked IPs' }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.change(input, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save blocked IPs' }));
+  await waitFor(() => expect(lab.blocked_ips).toEqual([]));
+});
