@@ -72,3 +72,12 @@ def test_password_storage_and_key_survival(tmp_path, monkeypatch) -> None:
     assert password.encode() not in encrypted
     assert identity.cipher().decrypt(encrypted).decode() == password
     assert identity.token_digest("abc") != identity.token_digest("abd")
+
+
+def test_roster_credentials_csv():
+    assert identity.parse_csv(b'password,name,roll_number\nsecret,Ada,A\n', extra_columns=True) == [('A', 'Ada')]
+    for payload in (b'name,password\nAda,secret\n',
+                    b'roll_number,name,name\nA,Ada,Ada\n',
+                    b'roll_number,name,password\nA,Ada\n'):
+        with pytest.raises(ValueError):
+            identity.parse_csv(payload, extra_columns=True)

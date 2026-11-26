@@ -336,7 +336,7 @@ export function AdminLabs({ csrf }: { csrf: string }) {
           <label>Student roll number <input required maxLength={64} value={roll} onChange={(e) => setRoll(e.target.value)} /></label>
           <label>Student name <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label><button>Find or create and enroll</button>
         </fieldset></form>
-        <label>Import roster CSV (roll_number,name)<input type="file" accept=".csv,text/csv" disabled={busy || !!lab?.first_released_at || !!lab?.archived_at} className="mt-1 block" onChange={(e) => {
+        <label>Import roster or credentials CSV (roll_number,name)<input type="file" accept=".csv,text/csv" disabled={busy || !!lab?.first_released_at || !!lab?.archived_at} className="mt-1 block" onChange={(e) => {
           const file = e.target.files?.[0]; e.target.value = "";
           if (file) void perform(async () => {
             const result = await api<{ created: string[]; existing: string[]; name_mismatches: string[]; enrolled: string[]; already_enrolled: string[]; skipped: { roll_number: string; lab_id: string; lab_title: string; phase: string }[] }>(`/admin/labs/${lab.id}/students/import?version=${lab.version}`, { method: "POST", body: file }, csrf);

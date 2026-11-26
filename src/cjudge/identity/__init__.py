@@ -201,17 +201,22 @@ def add_student(conn: sa.Connection, roll: str, name: str) -> UUID:
     return student_id
 
 
-def parse_csv(payload: bytes) -> list[tuple[str, str]]:
+def parse_csv(payload: bytes, *, extra_columns: bool = False) -> list[tuple[str, str]]:
     if len(payload) > 1024 * 1024:
         raise ValueError("CSV exceeds 1 MiB")
     try:
         reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig", errors="strict")), strict=True)
-        if reader.fieldnames != ["roll_number", "name"]:
+        headers = reader.fieldnames or []
+        if extra_columns:
+            valid = {"roll_number", "name"}.issubset(headers) and len(set(headers)) == len(headers) and all(headers)
+        else:
+            valid = headers == ["roll_number", "name"]
+        if not valid:
             raise ValueError("CSV must have roll_number,name headers")
         rows: list[tuple[str, str]] = []
         seen: set[str] = set()
         for row in reader:
-            if len(rows) == 1000 or None in row or not isinstance(row.get("name"), str):
+            if len(rows) == 1000 or None in row or any(value is None for value in row.values()):
                 raise ValueError("CSV has malformed rows or exceeds 1000 students")
             roll, name = normalize_roll(row["roll_number"]), normalize_name(row["name"])
             if roll in seen:

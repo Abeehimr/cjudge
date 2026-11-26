@@ -554,12 +554,12 @@ test('CSV roster reports reservation conflicts and closes enrollment after first
       : path === '/api/admin/students' ? [] : lab }));
   vi.stubGlobal('fetch', fetchMock);
   renderRoute(<AdminLabs csrf="csrf" />, '/admin/labs/lab/students');
-  fireEvent.change(await screen.findByLabelText(/Import roster CSV/), { target: {
+  fireEvent.change(await screen.findByLabelText(/Import roster or credentials CSV/), { target: {
     files: [new File(['roll_number,name\nA,Ada\nB,Grace\n'], 'roster.csv', { type: 'text/csv' })] } });
   expect(await screen.findByText(/B: Other lab \(Running\)/)).toBeTruthy();
   lab = { ...lab, phase: 'Results released', first_released_at: '2026-10-14T00:00:00Z' };
   fireEvent.click(screen.getByRole('button', { name: 'Refresh lab' }));
-  await waitFor(() => expect((screen.getByLabelText(/Import roster CSV/) as HTMLInputElement).disabled).toBe(true));
+  await waitFor(() => expect((screen.getByLabelText(/Import roster or credentials CSV/) as HTMLInputElement).disabled).toBe(true));
   expect((screen.getByRole('button', { name: 'Find or create and enroll' }).closest('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
 });
 

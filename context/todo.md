@@ -363,3 +363,10 @@ Evidence: 109 frontend tests and production build passed. No API changes, databa
 M30–M32 are independently implementable. Work on a separate branch per module, make small tested commits, and stop at each gate for review; merge only on command.
 
 Integration when applicable: test TA reviews with maximum changes, cancellations, corrections and archives; test tester/ZIP/source restrictions with C++. Refresh M17 diagrams as modules land. Higher capacity remains unverified.
+
+## M34 — Credentials CSV roster import
+
+- [x] Accept required roll_number/name columns in any order; ignore extra columns.
+- [x] Preserve credential and enrollment rules; validate CSV limits and headers.
+- [x] Update import label and regression tests.
+- [ ] Live credentials CSV import verification.
