@@ -84,6 +84,10 @@ class VersionInput(StrictModel):
     version: int = Field(ge=1)
 
 
+class BlockedIPsInput(VersionInput):
+    blocked_ips: list[str] = Field(max_length=1000)
+
+
 class EarlyFeedbackInput(VersionInput):
     visible: bool
 
@@ -231,6 +235,7 @@ class AdminLab(LabSummary):
     early_feedback_visible: bool
     version: int
     strict_ip: bool
+    blocked_ips: list[str]
     compiler_feedback: str
     first_released_at: datetime | None
     reveal_results: bool
@@ -314,7 +319,7 @@ def snapshot(conn: sa.Connection, lab: dict, enrollment: dict | None = None) -> 
         tas = conn.execute(sa.select(identity.accounts.c.id, identity.accounts.c.username, identity.accounts.c.name,
             identity.accounts.c.active).join(labs.ta_assignments, identity.accounts.c.id == labs.ta_assignments.c.ta_id)
             .where(labs.ta_assignments.c.lab_id == lab['id']).order_by(identity.accounts.c.username)).mappings()
-        result.update(version=lab['version'], strict_ip=lab['strict_ip'], compiler_feedback=lab['compiler_feedback'], first_released_at=lab['first_released_at'], reveal_results=lab['reveal_results'], archived_at=lab['archived_at'],
+        result.update(version=lab['version'], blocked_ips=lab['blocked_ips'], strict_ip=lab['strict_ip'], compiler_feedback=lab['compiler_feedback'], first_released_at=lab['first_released_at'], reveal_results=lab['reveal_results'], archived_at=lab['archived_at'],
             students=[dict(row) for row in roster], tas=[dict(row) for row in tas], tasks=[{'position': row['position'], 'revision_id': row['id'],
                 'previous_revision_ids': previous.get(row['task_id'], []),
                 'task_id': row['task_id'], 'number': row['number'], 'maximum_marks': f"{row['maximum_marks']:.2f}",
@@ -387,6 +392,18 @@ async def create_lab(request: Request, actor: dict = Depends(admin_write)):
 def admin_lab(lab_id: UUID):
     with transaction() as conn:
         return snapshot(conn, labs.find(conn, lab_id, shared=True))
+
+
+@admin_router.put('/{lab_id}/blocked-ips', response_model=AdminLab)
+async def blocked_ips(lab_id: UUID, request: Request, actor: dict = Depends(admin_write)):
+    body = await json_input(request, BlockedIPsInput)
+    def change():
+        with transaction() as conn:
+            addresses = lab_binding.normalize_blocked_ips(body.blocked_ips)
+            lab = labs.find(conn, lab_id, body.version)
+            return snapshot(conn, labs.changed(conn, lab, actor['id'], 'lab_blocked_ips_updated',
+                blocked_ips=addresses))
+    return await run_in_threadpool(change)
 
 
 @admin_router.put('/{lab_id}/early-feedback/visibility', response_model=AdminLab)

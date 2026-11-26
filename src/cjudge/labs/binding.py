@@ -35,6 +35,20 @@ def client_ip(request: Request) -> str:
         raise labs.LabError(400, 'Invalid client IP') from exc
 
 
+def normalized_ip(value: str) -> str:
+    address = ipaddress.ip_address(value.strip())
+    if '%' in value:
+        raise ValueError('Scoped addresses are unsupported')
+    return str(getattr(address, 'ipv4_mapped', None) or address)
+
+
+def normalize_blocked_ips(values: list[str]) -> list[str]:
+    try:
+        return list(dict.fromkeys(normalized_ip(value) for value in values))
+    except ValueError as exc:
+        raise labs.LabError(400, 'Enter individual IPv4 or IPv6 addresses') from exc
+
+
 def access(conn: sa.Connection, lab: dict, account_id: UUID, session_token: str | None,
            token: str | None, ip: str, *, enter: bool = False, readonly: bool = False) -> tuple[dict, str | None]:
     readonly = readonly and not enter
@@ -46,6 +60,8 @@ def access(conn: sa.Connection, lab: dict, account_id: UUID, session_token: str 
         readonly = False
     if lab.get('archived_at'):
         raise labs.LabError(404, 'Lab not found')
+    if normalized_ip(ip) in lab.get('blocked_ips', []):
+        raise labs.LabError(403, 'Access to this lab is blocked from your IP address.')
     timestamp = labs.now(conn)
     session = conn.execute(sa.select(identity.sessions.c.token_hash).where(
         identity.sessions.c.account_id == account_id,

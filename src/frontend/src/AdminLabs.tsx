@@ -42,6 +42,7 @@ export function AdminLabs({ csrf }: { csrf: string }) {
   const [removalPreview, setRemovalPreview] = useState<{ version: number; students: Student[] } | null>(null);
   const [releasedCredential, setReleasedCredential] = useState<(Student & { password: string }) | null>(null);
   const [newTitle, setNewTitle] = useState(""), [title, setTitle] = useState(""), [strict, setStrict] = useState(false);
+  const [blockedIPs, setBlockedIPs] = useState("");
   const [taskIds, setTaskIds] = useState<string[]>([]), [taskId, setTaskId] = useState("");
   const [taskMarks, setTaskMarks] = useState<Record<string, string>>({}), [newTaskMarks, setNewTaskMarks] = useState('100.00');
   const [taskTAMarks, setTaskTAMarks] = useState<Record<string, string>>({}), [newTaskTAMarks, setNewTaskTAMarks] = useState('0.00');
@@ -129,6 +130,7 @@ export function AdminLabs({ csrf }: { csrf: string }) {
     setLab(value);
     setSelectedRoster((old) => old.filter((id) => value.students.some((row) => row.id === id)));
     setTitle((old) => keep && old !== previous!.title ? old : value.title);
+    setBlockedIPs((old) => keep && old !== (previous!.blocked_ips || []).join("\n") ? old : (value.blocked_ips || []).join("\n"));
     setStrict((old) => keep && old !== previous!.strict_ip ? old : value.strict_ip);
     setTaskIds((old) => keep && JSON.stringify(old) !== JSON.stringify(previous!.tasks.map((t) => t.revision_id)) ? old : value.tasks.map((t) => t.revision_id));
     setTaskMarks((old) => ({...old, ...Object.fromEntries(value.tasks.map((t) => [t.revision_id, t.maximum_marks || '100.00']))}));
@@ -200,7 +202,7 @@ export function AdminLabs({ csrf }: { csrf: string }) {
     if (lab && lab.id === labId) accept(lab, true);
     setRoll(""); setName(""); setReason(""); setAnnouncement("");
   }, [section, studentId, revisionId]);
-  const dirty = busy || feedbackDirty || correctionDirty || !!newTitle || (!!lab && (section === 'overview' && (title !== lab.title || strict !== lab.strict_ip ||
+  const dirty = busy || feedbackDirty || correctionDirty || !!newTitle || (!!lab && (section === 'overview' && (title !== lab.title || strict !== lab.strict_ip || blockedIPs !== (lab.blocked_ips || []).join("\n") ||
     start !== dateInput(lab.starts_at, 5) || end !== dateInput(lab.ends_at, 125) || !!reason || !!announcement) ||
     section === 'tasks' && !revisionId && JSON.stringify(taskIds) !== JSON.stringify(lab.tasks.map((t) => t.revision_id)) ||
     section === 'students' && (!!roll || !!name)));
@@ -252,6 +254,19 @@ export function AdminLabs({ csrf }: { csrf: string }) {
           <label className="block"><input type="checkbox" checked={strict} onChange={(e) => setStrict(e.target.checked)} /> Require original client IP</label>
           <button>Save lab settings</button>
         </fieldset>
+      </form>
+      <form className="space-y-2 rounded border bg-white p-4" onSubmit={(e) => {
+        e.preventDefault(); void perform(async () => {
+          await mutate("/blocked-ips", "PUT", { version: lab.version, blocked_ips: blockedIPs.split(/\r?\n/).map((ip) => ip.trim()).filter(Boolean) });
+          setBlockedIPs((savedLab.current?.blocked_ips || []).join("\n"));
+        });
+      }}>
+        <label className="block font-semibold">Blocked student IPs
+          <textarea className="mt-2 block w-full" rows={4} value={blockedIPs} disabled={busy || !!lab.archived_at}
+            onChange={(e) => setBlockedIPs(e.target.value)} />
+        </label>
+        <p className="text-sm">One IPv4 or IPv6 address per line. Blocks student access to this lab. While empty, no addresses are blocked.</p>
+        <button disabled={busy || !!lab.archived_at}>Save blocked IPs</button>
       </form>
       </>}
       {section === "tasks" && !revisionId && <>
