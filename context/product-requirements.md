@@ -143,3 +143,14 @@ Existing library tasks accept **Replace draft from task ZIP** in draft editing. 
 ## Success Targets
 
 Validate on target hardware: API p95 below 300 ms at 150 concurrent users; ordinary light-load judging within 30 seconds; 150 representative submissions arriving over 60 seconds completed within five minutes of first acceptance. Measure timeout-heavy behavior separately. Correct grading, access control, isolation, and recovery are release prerequisites.
+
+## M34 — Credentials CSV roster import
+
+- Lab roster uploads accept the exported student credentials CSV directly. Require `roll_number` and `name` headers in any order; ignore extra columns, including passwords.
+- Preserve existing accounts, passwords, enrollment eligibility, and reservation-conflict reporting.
+
+## M35 — Per-lab IP blocking
+
+- Admins can save or clear individual IPv4/IPv6 addresses under Lab Overview, including during running labs. Archived labs remain read-only.
+- Deny student entry and subsequent lab access, including submissions, PDFs, results and live updates, from blocked addresses. Unblocking restores ordinary enrollment and browser-binding access.
+- Apply blocks only to the selected lab; staff access and global login remain available. Use the client address observed by cJudge.

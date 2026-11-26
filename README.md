@@ -355,3 +355,10 @@ Task Library → open an existing task → **Edit draft** → **Replace draft fr
 Use the same ZIP v1/v2 format as task import/export: `manifest.json` and consecutive `cases/N.in` / `cases/N.out` pairs, up to 17 MiB uploaded. Optional settings omitted from the ZIP reset to defaults. **Replace cases from ZIP** still accepts only flat case pairs and changes cases alone. Stale drafts return a conflict; reload before retrying. Older generated cases cannot apply after replacement.
 
 No migration is needed; rebuild API and web when deploying. API coverage is in `tests/test_task_replace_api.py`, using development dependencies and `CJUDGE_TA_GATE_URL` for disposable PostgreSQL databases.
+
+## Credentials CSV and per-lab IP blocks (M34–M35)
+
+- **Admin → Labs → lab → Students → Import roster or credentials CSV:** upload the CSV exported from Students directly. Only `roll_number` and `name` are required; additional columns are ignored. Existing passwords are preserved.
+- **Admin → Labs → lab → Overview → Blocked student IPs:** enter one IPv4 or IPv6 address per line and save. Clear the list and save to unblock. Changes work during running labs and apply to subsequent student requests and live connection revalidation. Blocks use the IP observed by cJudge; a shared proxy address may represent several PCs.
+
+For an existing installation, rebuild the API, web and worker images, stop API/worker, run `docker compose run --rm api alembic upgrade head`, then restart with `docker compose --profile judging up -d web worker`. Migration `20261126_blocked_ips` defaults existing labs to no blocked IPs.

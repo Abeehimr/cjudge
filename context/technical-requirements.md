@@ -181,3 +181,11 @@ M3 specifies exact byte comparison with optional one final LF/CRLF removal. Toke
 Before deployment, confirm CPU/RAM/disk/OS, representative benchmark fixtures, LAN DHCP/NAT/proxy behavior, HTTPS trust distribution, clock/storage monitoring, retention capacity, and who preserves downloaded archives.
 
 Engineering defaults, rather than separately selected product options, include half-up rounding, three retry attempts, stale-attempt fencing, immutable revision publication, explicit schedule-conflict rejection, active-only sheet statistics, and measuring burst completion from first acceptance. Change grading, access, disclosure, or scope only through an explicit product decision.
+
+## M34 — Credentials CSV roster import
+
+Use the existing bounded UTF-8/BOM CSV parser with extra columns enabled for lab roster enrollment only. Require unique named headers containing `roll_number` and `name`; reject malformed rows, duplicate normalized rolls, empty uploads, and files exceeding 1 MiB or 1000 students. Ignore extra column values. Preserve the strict global account import and CSV removal contracts. No migration.
+
+## M35 — Per-lab IP blocking
+
+Migration `20261126_blocked_ips` adds a non-null JSON list with an empty default. Admin-only snapshots expose the list. Admin/CSRF-protected `PUT /api/admin/labs/{lab_id}/blocked-ips` accepts `{version, blocked_ips}` (up to 1000 addresses), validates and normalizes addresses, deduplicates IPv4-mapped equivalents, and rejects invalid addresses or CIDR ranges. Use the existing version lock, audit, and notification transaction; archived labs reject updates. Shared student authorization checks the normalized trusted client IP and returns 403 before binding or submission acceptance. Existing notification-driven SSE authorization revalidates connected students. No new periodic polling.

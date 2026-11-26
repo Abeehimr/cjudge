@@ -177,15 +177,6 @@ Evidence: 34 backend tests, 60 frontend tests and build, disposable-database mar
 - [ ] **Test:** competing enrollments, partial CSV, Draft/Ended/frozen/cancelled reservations, first release and rehidden results, schedule cancellation, cross-lab access/disclosure, and worker fairness.
 - [ ] **Gate:** disposable database and frontend checks plus a concurrent-lab run at 150 total users pass; record measured performance and stop for review.
 
-## M35 — Per-lab student IP blocks
-
-- [x] Add a versioned, audited blocked IP list and migration with an empty default.
-- [x] Validate individual IPv4/IPv6 addresses and normalize equivalents.
-- [x] Enforce blocks through shared student lab authorization, including entry, submissions, and live updates.
-- [x] Add overview controls available during running labs.
-- [x] Automated gate: 96 backend tests, 110 frontend tests, build, and disposable PostgreSQL migration/API test covering entry, submission denial, other-lab access, and unblocking.
-- [ ] Live LAN verification and deployment.
-
 Integration when applicable: verify deactivation plus cancellation, credential resets across concurrent labs, and early-feedback/release boundaries together. Preserve the outstanding M9 physical LAN/offline gate; higher capacity remains unverified.
 
 ## Improvements v2 — M17–M27
@@ -378,4 +369,16 @@ Integration when applicable: test TA reviews with maximum changes, cancellations
 - [x] Accept required roll_number/name columns in any order; ignore extra columns.
 - [x] Preserve credential and enrollment rules; validate CSV limits and headers.
 - [x] Update import label and regression tests.
+- [x] Automated gate: 4 identity tests and 29 lab UI tests passed.
 - [ ] Live credentials CSV import verification.
+
+## M35 — Per-lab student IP blocks
+
+- [x] Add a versioned, audited blocked IP list and migration with an empty default.
+- [x] Validate individual IPv4/IPv6 addresses and normalize equivalents.
+- [x] Enforce blocks through shared student lab authorization, including entry, submissions, and live updates.
+- [x] Add overview controls available during running labs.
+- [x] Automated gate: 96 backend tests, 110 frontend tests, build, and disposable PostgreSQL migration/API test covering entry, submission denial, other-lab access, and unblocking.
+- [ ] Live LAN verification and deployment.
+
+Merged M34 and M35 into master. Combined regression: 97 backend tests passed (13 PostgreSQL-dependent skips), 110 frontend tests passed, and production build passed. M35 integration gate passed separately.

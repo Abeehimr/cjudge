@@ -119,3 +119,9 @@ No new runtime services, polling, or student-program host execution. Refresh dia
 ### M18 Access and Roster Removal
 
 Archived student access is denied in shared authorization, including revalidation of existing SSE. Student views discard materials/upload drafts and refresh the assigned list on denial. Admin archive review remains available. Before start, roster checkboxes retain selections across search, select-all affects visible rows, and CSV preview resolves rolls to current identities before confirmed atomic removal. Lab version/locks fence stale previews and competing starts; removal does not alter global accounts or other labs. No schema change is required.
+
+## M34 and M35 — Roster import and lab network policy
+
+Credentials export feeds the lab roster importer directly. The parser selects roll number and name while ignoring extra columns; the existing account/enrollment transaction handles eligibility and reservations.
+
+Admin Lab Overview edits a per-lab IP list stored in PostgreSQL. Student requests pass through nginx and the existing trusted-proxy IP resolution before shared lab authorization compares the address against the list. The same check covers entry, materials, submissions, results, and live connection revalidation. Versioned edits notify existing SSE subscribers; admin and TA access use their existing authorization. Proxy address sharing can affect multiple PCs when the server observes the same address.
