@@ -47,5 +47,5 @@ def test_resource_sampler_records_database_waits_without_query_text() -> None:
             '"connections":2,"blocked":1,"query_age_ms":1200}]')]
     with patch('subprocess.run', side_effect=results):
         namespace['sample_resources']('test', stop, peaks)
-    assert peaks['api'] == {'cpu_percent': 125, 'memory_bytes': 1048576}
+    assert peaks['api'] == {'cpu_percent': 125, 'memory_bytes': 1048576, 'samples': [125.0]}
     assert peaks['database_activity']['active/Lock:transactionid']['blocked_samples'] == 1

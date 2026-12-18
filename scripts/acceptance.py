@@ -64,6 +64,8 @@ class Client:
                     raise
                 self.connection = Connection()
         elapsed = (time.monotonic() - start) * 1000
+        if response.status == 204 and path.endswith('/heartbeat'):
+            return {}, elapsed
         if response.status not in (200, 201):
             detail = json.loads(content).get('detail') if response.getheader('Content-Type', '').startswith('application/json') else None
             code = detail.get('code') if isinstance(detail, dict) else None
@@ -106,6 +108,7 @@ def sample_resources(project: str, stop: threading.Event, peaks: dict) -> None:
                     if name.startswith(project + '-'):
                         service = name[len(project) + 1:].rsplit('-', 1)[0]
                         item = peaks.setdefault(service, dict(cpu_percent=0.0, memory_bytes=0))
+                        item.setdefault('samples', []).append(float(cpu.strip('%')))
                         item['cpu_percent'] = max(item['cpu_percent'], float(cpu.strip('%')))
                         item['memory_bytes'] = max(item['memory_bytes'], memory_bytes(usage.split(' / ')[0]))
             activity = subprocess.run(['docker', 'exec', project + '-db-1', 'psql', '-U', 'cjudge', '-d', 'cjudge',
@@ -328,6 +331,7 @@ def mixed_benchmark(state: dict, report: dict) -> None:
 
         start = time.monotonic() + 2
         errors: list[str] = []
+        beats = []
         def reader(index: int) -> dict[str, list[float]]:
             lab = labs[index]
             paths = [f'/labs/{lab}', f'/labs/{lab}/submissions?revision_id={programs[index % 5]["revision_id"]}',
@@ -337,6 +341,8 @@ def mixed_benchmark(state: dict, report: dict) -> None:
             for number in range(125):
                 time.sleep(max(0, start + index / 150 + number - time.monotonic()))
                 try:
+                    if state.get('heartbeats') and number % 10 == index % 10:
+                        beats.append(readers[index].call(f'/labs/{lab}/heartbeat', 'POST')[1])
                     _, elapsed = readers[index].call(paths[number % 4])
                     if number >= 5:
                         samples[names[number % 4]].append(elapsed)
@@ -385,6 +391,8 @@ def mixed_benchmark(state: dict, report: dict) -> None:
             item['submissions'] += 1
             item['first_accepted'] = min(item['first_accepted'], accepted_at)
             item['last_finished'] = max(item['last_finished'], finished_at)
+        if state.get('heartbeats'):
+            report['heartbeat'] = metrics(beats)
         report['mixed'] = dict(submissions=len(accepted), acceptance=metrics(acceptance_latency),
             completion_seconds=round(last_finished - first, 3), queue_delay=metrics(queue_delays),
             judging_duration=metrics(judging_durations), turnaround=metrics(turnaround),
@@ -396,7 +404,8 @@ def mixed_benchmark(state: dict, report: dict) -> None:
                 for index, (row, elapsed, lag) in enumerate(uploaded)],
             labs=[dict(submissions=item['submissions'], completion_seconds=round(item['last_finished'] - item['first_accepted'], 3))
                 for item in per_lab.values()])
-        report['passed'] = (len(accepted) == 150 and not errors and len(streams) == 150 and
+        heartbeat_ok = not state.get('heartbeats') or (len(beats) == 1875 and report['heartbeat']['p95_ms'] <= 100)
+        report['passed'] = (len(accepted) == 150 and heartbeat_ok and not errors and len(streams) == 150 and
             all(item['p95_ms'] <= 300 for item in report['api'].values()) and
             report['mixed']['acceptance']['p95_ms'] <= 1000 and
             report['mixed']['completion_seconds'] <= 300)
@@ -414,13 +423,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('result', nargs='?', default='/tmp/cjudge-m9-results.json')
     parser.add_argument('--performance-only', action='store_true', help='Repeat performance after module gates have already passed')
+    parser.add_argument('--heartbeats', action='store_true', help='Exercise strict IP monitoring in mixed runs')
+    parser.add_argument('--keep-live', action='store_true', help='Leave normal workers running')
     parser.add_argument('--mixed', action='store_true', help='Measure 3 labs with 50 students each during read, SSE, and submission load')
     parser.add_argument('--mixed-labs', type=int, choices=(1, 3), default=3, help='Lab count for matched mixed-load runs')
     options = parser.parse_args()
+    if options.heartbeats and not options.mixed:
+        parser.error("--heartbeats needs --mixed")
     normal = ['docker', 'compose']
     config = json.loads(command(normal + ['--profile', 'judging', 'config', '--format', 'json'], capture=True))
     running = command(normal + ['ps', '--services', '--status', 'running'], capture=True).split()
-    stopped = [name for name in running if name in ('worker', 'judge')]
+    stopped = [] if options.keep_live else [name for name in running if name in ('worker', 'judge')]
     env = dict(os.environ, CJUDGE_BIND_ADDRESS='127.0.0.1', CJUDGE_ALLOWED_HOSTS='localhost,127.0.0.1',
         CJUDGE_ACCEPTANCE_LABS=str(options.mixed_labs) if options.mixed else '1')
     project = 'cjudge-m9-' + uuid4().hex[:10]
@@ -481,6 +494,12 @@ def main() -> None:
         report['module_gates_passed'] = None if options.performance_only else True
         dc('--profile', 'judging', 'up', '-d', '--no-build', 'worker')
         state = json.loads(dc('exec', '-T', 'api', 'python', 'tests/deployment_seed.py', capture=True))
+        if options.heartbeats:
+            with socket.create_connection((WEB_ADDRESS, 8443)) as probe:
+                address = str(ipaddress.ip_address(probe.getsockname()[0]))
+            dc('exec', '-T', 'db', 'psql', '-U', 'cjudge', '-d', 'cjudge', '-v', 'ON_ERROR_STOP=1',
+               '-c', f"UPDATE lab_enrollments SET bound_ip='{address}',last_ip='{address}'; UPDATE labs SET strict_ip=true")
+            state['heartbeats'] = True
         report['fixture_hashes'] = [{key: program[key] for key in ('title', 'source_sha256', 'cases_sha256')}
             for program in state['programs']]
         report['grading_limits'] = dict(cpu_seconds=.2, wall_seconds=1, memory_mib=64, stack_mib=8, stdout_mib=1)
