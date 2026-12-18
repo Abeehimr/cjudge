@@ -24,7 +24,7 @@ function Screen() {
     const controller = new AbortController();
     api<Session>("/auth/session", { signal: controller.signal }).then(setSession).catch(() => {})
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    const expired = () => { setSession(null); setError("Login expired. Sign in again."); };
+    const expired = (e: Event) => { setSession(null); setError((e as CustomEvent).detail === "IP changed. Lab access locked. Contact admin." ? (e as CustomEvent).detail : "Login expired. Sign in again."); };
     window.addEventListener("cjudge-session-expired", expired);
     return () => { controller.abort(); window.removeEventListener("cjudge-session-expired", expired); };
   }, []);

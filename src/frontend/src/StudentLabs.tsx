@@ -1,3 +1,4 @@
+import { useHeartbeat } from "./useHeartbeat";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, NavLink, useMatch, useNavigate } from "react-router";
@@ -35,6 +36,7 @@ export function StudentLabs({ csrf }: { csrf: string }) {
     setDrafts((old) => ({ ...old, [key]: draft }));
   }
   const currentLab = useRef(labId); currentLab.current = labId;
+  useHeartbeat(detail?.strict_ip && detail.phase === "Running" ? detail.id : undefined, csrf);
   const selected = rows.find((row) => row.id === labId);
   async function list(signal?: AbortSignal) {
     try { const next = await api<Summary[]>('/labs', { signal }); if (!signal?.aborted) setRows(next); }
