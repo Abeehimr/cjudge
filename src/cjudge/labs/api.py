@@ -759,10 +759,10 @@ async def lab_events(lab_id: UUID, request: Request, account: dict = Depends(stu
         same_origin(request)
     def authorize():
         with transaction() as conn:
-            student_access(conn, lab_id, account, request, readonly=True)
-            return conn.execute(sa.select(identity.sessions.c.expires_at).where(
+            lab, _, _ = student_access(conn, lab_id, account, request, readonly=True)
+            return lab['strict_ip'], conn.execute(sa.select(identity.sessions.c.expires_at).where(
                 identity.sessions.c.token_hash == identity.token_digest(request.cookies[COOKIE]))).scalar_one()
-    expires = await run_in_threadpool(authorize)
+    strict, expires = await run_in_threadpool(authorize)
     if not hub.available:
         raise HTTPException(503, 'Live connection unavailable; reconnect shortly')
     if len(hub.clients) >= 512 or sum(member == str(account['id']) for _, member in hub.clients.values()) >= 5:
@@ -780,9 +780,10 @@ async def lab_events(lab_id: UUID, request: Request, account: dict = Depends(stu
                         yield 'event: denied\ndata: {"detail":"Login required"}\n\n'
                         return
                     try:
-                        await asyncio.wait_for(queue.get(), timeout=min(25, remaining))
+                        await asyncio.wait_for(queue.get(), timeout=min(10 if strict else 25, remaining))
                     except TimeoutError:
-                        yield ': keepalive\n\n'  # No database query or process spawning.
+                        # Wake throttled background tabs without reloading lab data.
+                        yield 'event: contact\ndata: {}\n\n' if strict else ': keepalive\n\n'
                         continue
                     if not hub.available:
                         yield 'event: reconnect\ndata: {}\n\n'

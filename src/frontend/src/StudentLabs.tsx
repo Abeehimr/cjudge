@@ -100,7 +100,9 @@ export function StudentLabs({ csrf }: { csrf: string }) {
       source = new EventSource(`/api/labs/${id}/events`);
       source.onopen = () => setConnection('Live updates connected');
       source.onerror = () => setConnection('Updates reconnecting…');
-      source.addEventListener('refresh', () => { void load(); });
+      function contact() { window.dispatchEvent(new Event("cjudge-contact")); }
+      source.addEventListener('contact', contact);
+      source.addEventListener('refresh', () => { contact(); void load(); });
       source.addEventListener('denied', () => { controller.abort(); source.close(); setDetail(null); setDrafts({}); setFailure(423); setMessage('Lab access changed. Sign in or enter again.'); void refresh(); });
       source.addEventListener('reconnect', () => { source.close(); setConnection('Updates reconnecting…'); retry = setTimeout(connect, 3000); });
     }
