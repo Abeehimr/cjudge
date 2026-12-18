@@ -71,12 +71,26 @@ class EventHub:
 hub = EventHub()
 
 
+async def monitor() -> None:
+    from cjudge.labs.network import sweep
+    while True:
+        await asyncio.sleep(10)
+        try:
+            await asyncio.to_thread(sweep)
+        except sa.exc.SQLAlchemyError:
+            logging.getLogger(__name__).warning('Lab presence sweep unavailable')
+
+
 @asynccontextmanager
 async def lifespan(app):
     listener = asyncio.create_task(hub.listen()) if os.getenv('DATABASE_URL') else None
+    watcher = asyncio.create_task(monitor()) if listener else None
     try:
         yield
     finally:
+        if watcher:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
         if listener:
             listener.cancel()
             try:

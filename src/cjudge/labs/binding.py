@@ -9,6 +9,7 @@ from fastapi import Request
 import sqlalchemy as sa
 
 from cjudge import identity, labs
+from cjudge.labs import network
 
 COOKIE_DAYS = 365
 
@@ -60,8 +61,7 @@ def access(conn: sa.Connection, lab: dict, account_id: UUID, session_token: str 
         readonly = False
     if lab.get('archived_at'):
         raise labs.LabError(404, 'Lab not found')
-    if normalized_ip(ip) in lab.get('blocked_ips', []):
-        raise labs.LabError(403, 'Access to this lab is blocked from your IP address.')
+    blocked = normalized_ip(ip) in lab.get('blocked_ips', [])
     timestamp = labs.now(conn)
     session = conn.execute(sa.select(identity.sessions.c.token_hash).where(
         identity.sessions.c.account_id == account_id,
@@ -71,6 +71,11 @@ def access(conn: sa.Connection, lab: dict, account_id: UUID, session_token: str 
         raise labs.LabError(401, 'Login required')
     if lab['starts_at'] is None or timestamp < lab['starts_at']:
         raise labs.LabError(403, 'Lab materials are hidden until start')
+    monitored = lab['strict_ip'] and labs.phase(lab, timestamp) == 'Running'
+    if row['network_locked_at']:
+        raise labs.LabError(423, 'Lab access locked after IP change. Contact admin.')
+    if blocked and not (monitored and row['binding_hash'] and normalized_ip(row['bound_ip']) != normalized_ip(ip)):
+        raise labs.LabError(403, 'Access to this lab is blocked from your IP address.')
     new_token = None
     if row['binding_hash'] is None:
         if not enter:
@@ -82,7 +87,18 @@ def access(conn: sa.Connection, lab: dict, account_id: UUID, session_token: str 
         identity.audit(conn, 'lab_browser_bound', subject_id=account_id, detail={'lab_id': str(lab['id']), 'ip': ip})
     elif not token or len(token) > 128 or not secrets.compare_digest(row['binding_hash'], identity.token_digest(token)):
         raise labs.LabError(423, 'Browser binding lost or used elsewhere; ask admin to release it')
-    elif lab['strict_ip'] and row['bound_ip'] != ip:
+    elif lab['strict_ip'] and normalized_ip(row['bound_ip']) != normalized_ip(ip):
+        if monitored:
+            conn.execute(sa.update(labs.enrollments).where(labs.enrollments.c.lab_id == lab['id'],
+                labs.enrollments.c.account_id == account_id).values(network_locked_at=timestamp))
+            conn.execute(sa.delete(identity.sessions).where(identity.sessions.c.account_id == account_id))
+            network.clear(conn, lab['id'], account_id)
+            network.incident(conn, lab['id'], account_id, 'network_locked', original=row['bound_ip'], ip=ip)
+            labs.notify(conn, account_id=account_id)
+            # Authorization precedes all operations. Persist only the denial before raising.
+            conn.commit()
+            raise labs.LabError(401, 'IP changed. Lab access locked. Contact admin.')
+
         raise labs.LabError(423, 'Client IP changed; ask admin to release browser binding')
     elif row['last_ip'] != ip:
         conn.execute(sa.update(labs.enrollments).where(labs.enrollments.c.lab_id == lab['id'],
@@ -99,7 +115,10 @@ def release(conn: sa.Connection, lab: dict, account_id: UUID, reason: str, actor
         identity.accounts.c.role == 'student').with_for_update()).mappings().one()
     if not student['active']:
         raise labs.LabError(409, 'Inactive student account; reactivate it first')
-    labs.enrollment(conn, lab['id'], account_id)
+    row = labs.enrollment(conn, lab['id'], account_id)
+    if row['network_locked_at']:
+        raise labs.LabError(423, 'Admin must unlock access before releasing the browser')
+    network.clear(conn, lab['id'], account_id)
     password = identity.rotate_student_password(conn, account_id, active)
     conn.execute(sa.update(labs.enrollments).where(labs.enrollments.c.lab_id == lab['id'],
         labs.enrollments.c.account_id == account_id).values(binding_hash=None, bound_ip=None, last_ip=None,

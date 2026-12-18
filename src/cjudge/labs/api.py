@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
 from cjudge import identity, labs, tasks
-from cjudge.labs import binding as lab_binding, files as lab_files
+from cjudge.labs import network, binding as lab_binding, files as lab_files
 from cjudge.identity.api import CredentialOutput, StudentOutput, TAOutput, StrictModel, admin, admin_write, current, write_guard, COOKIE, no_store
 from cjudge.tasks.api import bounded_body, json_input
 from cjudge.tasks.grading import TaskConfig
@@ -248,6 +248,7 @@ class AdminLab(LabSummary):
 
 
 class StudentLab(LabSummary):
+    strict_ip: bool
     scoreboard_visible: bool
     early_feedback_visible: bool
     results_visible: bool
@@ -334,7 +335,7 @@ def snapshot(conn: sa.Connection, lab: dict, enrollment: dict | None = None) -> 
                 **{key: f"{row['maximum_marks']:.2f}" if key == 'maximum_marks' else config[key]
                    for key in PublicTask.model_fields if key not in ('position', 'revision_id', 'previous_revision_ids')}})
         from cjudge.submissions.service import allowance
-        result.update(results_visible=bool(lab['first_released_at'] and lab['reveal_results']), frozen=enrollment['frozen'],
+        result.update(strict_ip=lab['strict_ip'], results_visible=bool(lab['first_released_at'] and lab['reveal_results']), frozen=enrollment['frozen'],
             cancelled=enrollment['cancelled'], cancel_reason=enrollment['cancel_reason'], tasks=public_tasks,
             admission=allowance(conn, lab, enrollment))
     result['scoreboard_visible'] = scoreboard_visible
@@ -350,6 +351,8 @@ def student_access(conn: sa.Connection, lab_id: UUID, account: dict, request: Re
         raise labs.LabError(404, 'Lab not found')
     row, token = lab_binding.access(conn, lab, account['id'], request.cookies.get(COOKIE),
         request.cookies.get(lab_binding.cookie_name(lab_id)), lab_binding.client_ip(request), enter=enter, readonly=readonly)
+    if not readonly and lab['strict_ip'] and labs.phase(lab, labs.now(conn)) == 'Running':
+        network.contact(conn, lab_id, account['id'], row['bound_ip'], labs.now(conn))
     return lab, row, token
 
 
@@ -835,3 +838,48 @@ async def archive_lab(lab_id: UUID, request: Request, actor: dict = Depends(admi
         with transaction() as conn:
             return snapshot(conn, release.archive(conn, labs.find(conn, lab_id, body.version), actor['id'], body.reason))
     return await run_in_threadpool(perform)
+
+
+@student_router.post('/{lab_id}/heartbeat', status_code=204)
+def heartbeat(lab_id: UUID, request: Request, account: dict = Depends(student_write)) -> None:
+    with transaction() as conn:
+        # Common path only touches presence. Recheck all other cases via binding.access.
+        token = request.cookies.get(lab_binding.cookie_name(lab_id), '')
+        if token and len(token) <= 128 and conn.execute(sa.text("""
+            UPDATE lab_presence p SET seen=statement_timestamp()
+            FROM lab_enrollments e JOIN labs l ON l.id=e.lab_id
+            WHERE p.lab_id=:lab AND p.account_id=:student
+              AND (e.lab_id,e.account_id)=(p.lab_id,p.account_id)
+              AND e.binding_hash=:binding AND e.bound_ip=:ip AND e.network_locked_at IS NULL
+              AND NOT (l.blocked_ips::jsonb ? :ip) AND l.strict_ip
+              AND l.archived_at IS NULL AND l.first_released_at IS NULL
+              AND statement_timestamp() >= l.starts_at AND statement_timestamp() < l.ends_at
+              AND p.seen > statement_timestamp() - interval '30 seconds'
+              AND p.seen < statement_timestamp()
+            RETURNING p.seen
+        """), dict(lab=lab_id, student=account['id'], binding=identity.token_digest(token),
+                   ip=lab_binding.normalized_ip(lab_binding.client_ip(request)))).first():
+            return
+        lab, row, _ = student_access(conn, lab_id, account, request, readonly=True)
+        now = labs.now(conn)
+        if lab['strict_ip'] and labs.phase(lab, now) == 'Running':
+            network.contact(conn, lab_id, account['id'], row['bound_ip'], now)
+
+
+@admin_router.post('/{lab_id}/students/{student_id}/unlock', status_code=204)
+async def unlock(lab_id: UUID, student_id: UUID, request: Request, actor: dict = Depends(admin_write)):
+    body = await json_input(request, ReasonInput)
+    if not body.reason.strip():
+        raise HTTPException(400, 'Reason required')
+
+    def change():
+        with transaction() as conn:
+            labs.editable(labs.find(conn, lab_id, shared=True))
+            if not labs.enrollment(conn, lab_id, student_id)['network_locked_at']:
+                raise labs.LabError(409, 'Student is not locked')
+            conn.execute(sa.update(labs.enrollments).where(labs.enrollments.c.lab_id == lab_id,
+                labs.enrollments.c.account_id == student_id).values(network_locked_at=None))
+            identity.audit(conn, 'network_unlocked', actor['id'], student_id,
+                           detail={'lab_id': str(lab_id), 'reason': body.reason.strip()})
+            network.notify(conn, student_id)
+    await run_in_threadpool(change)

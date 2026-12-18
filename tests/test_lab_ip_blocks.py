@@ -53,3 +53,28 @@ def test_lab_ip_policy(ta_database, tmp_path, monkeypatch):
         assert admin.get(admin_path).status_code == 200
         assert save(2, []).status_code == 200
         assert learner.get(student_path).status_code == 200
+
+        # Turn on strict mode in this disposable fixture and simulate a long gap.
+        from cjudge.labs import network
+        with identity.engine().begin() as conn:
+            conn.execute(sa.update(labs.labs).where(labs.labs.c.id == lab_id).values(strict_ip=True))
+        beat = student_path + '/heartbeat'
+        assert write(learner, beat, {}, sc).status_code == 204
+        with identity.engine().begin() as conn:
+            conn.exec_driver_sql("UPDATE lab_presence SET seen=now()-interval '3 minutes'")
+        network.sweep()
+        network.sweep()
+        assert write(learner, beat, {}, sc).status_code == 204
+        with identity.engine().connect() as conn:
+            assert conn.exec_driver_sql('SELECT count(*) FROM lab_gaps WHERE alerted AND resumed IS NOT NULL').scalar() == 1
+        with TestClient(app, base_url=ORIGIN, client=('192.0.2.2', 1234)) as changed:
+            changed.cookies.update(learner.cookies)
+            assert write(changed, beat, {}, sc).status_code == 401
+        assert learner.get(student_path).status_code == 401
+        sc = login(learner, 'IP-001', password)['csrf_token']
+        assert learner.get(student_path).status_code == 423
+        path = f'{admin_path}/students/{student}'
+        assert write(admin, path + '/release', {'reason':'PC'}, csrf).status_code == 423
+        assert write(admin, path + '/unlock', {'reason':' '}, csrf).status_code == 400
+        assert write(admin, path + '/unlock', {'reason':'Verified'}, csrf).status_code == 204
+        assert write(learner, beat, {}, sc).status_code == 204
