@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 
-export function useAdminEvents(refresh: () => Promise<void>) {
+export function useAdminEvents(refresh: () => Promise<void>, network = false) {
   const callback = useRef(refresh); callback.current = refresh;
   const [connection, setConnection] = useState("");
   useEffect(() => {
@@ -13,7 +13,7 @@ export function useAdminEvents(refresh: () => Promise<void>) {
       finally { busy = false; }
     }
     function connect() {
-      source = new EventSource("/api/admin/isolates/events");
+      source = new EventSource("/api/admin/isolates/events" + (network ? "?network=true" : ""));
       source.onopen = () => setConnection("Live updates connected");
       source.onerror = () => setConnection("Updates reconnecting…");
       source.addEventListener("refresh", () => { void load(); });
@@ -22,7 +22,7 @@ export function useAdminEvents(refresh: () => Promise<void>) {
     }
     connect();
     return () => { stopped = true; source.close(); if (timer) clearTimeout(timer); };
-  }, []);
+  }, [network]);
   return connection;
 }
 

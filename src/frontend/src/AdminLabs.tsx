@@ -1,3 +1,4 @@
+import { Network, Badge, status, type Member } from "./Network";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, useMatch, useNavigate, useSearchParams } from "react-router";
 import { api } from "./api";
@@ -59,8 +60,12 @@ export function AdminLabs({ csrf }: { csrf: string }) {
   for (const option of options) {
     if (!latestOptions.has(option.task_id) || latestOptions.get(option.task_id)!.number < option.number) latestOptions.set(option.task_id, option);
   }
+  const [members, setMembers] = useState<Record<string, Member>>({});
+  const filter = lab?.strict_ip ? params.get("network") : null;
+  useEffect(() => setMembers({}), [labId]);
   const visibleRoster = studentId ? lab?.students.filter((row) => row.id === studentId) || [] :
-    lab?.students.filter((row) => `${row.roll_number} ${row.name}`.toLowerCase().includes(rosterSearch.toLowerCase()) &&
+    lab?.students.filter((row) => (!filter || (filter === "Review" ? members[row.id]?.review : status(members[row.id]) === filter)) &&
+      `${row.roll_number} ${row.name}`.toLowerCase().includes(rosterSearch.toLowerCase()) &&
       (statusFilter === 'cancelled' ? row.cancelled : statusFilter === 'frozen' ? row.frozen && !row.cancelled : true)) || [];
   const selectableRoster = setupOpen && !studentId;
   useEffect(() => { setSelectedRoster([]); setRemovalPreview(null); }, [labId, setupOpen]);
@@ -224,6 +229,7 @@ export function AdminLabs({ csrf }: { csrf: string }) {
     </>}
     {labId && !lab && !message && <p role="status">Loading lab…</p>}
     {lab && <>
+      {lab.strict_ip && lab.starts_at && <Network key={lab.id + studentId} lab={lab} student={studentId} update={setMembers} />}
       <nav aria-label="Lab breadcrumbs"><Link to="/admin/labs">Labs</Link> / <Link to={`/admin/labs/${lab.id}`}>{lab.title}</Link>{studentId && ` / ${member?.roll_number}`}{revisionId && ` / ${task?.config.title}`}{taId && ` / ${lab.tas?.find((ta) => ta.id === taId)?.username || 'TA'}`}</nav>
       <nav aria-label="Lab navigation" className="flex flex-wrap gap-2">{[["", "Overview"], ["students", "Students"], ["tasks", "Tasks"], ["tas", "TAs"], ["reviews", "TA Reviews"], ["submissions", "Submissions"], ["scoreboard", "Scoreboard"]].map(([path, title]) => <NavLink end={!path} className="nav-link" key={path} to={`/admin/labs/${lab.id}${path ? "/" + path : ""}`}>{title}</NavLink>)}</nav>
       <section className="rounded border bg-white p-4"><div className="flex justify-between"><h2 className="font-semibold">{lab.title} · {lab.phase}</h2>
@@ -373,6 +379,9 @@ export function AdminLabs({ csrf }: { csrf: string }) {
           </div>}
         </section>}
         <div className="flex flex-wrap gap-3"><label>Filter roster <input value={rosterSearch} onChange={(e) => rosterFilter('search', e.target.value)} /></label>
+          {lab.strict_ip && <label>Network <select value={filter || ""} onChange={e => rosterFilter("network", e.target.value)}>
+            <option value="">All</option>{["Locked","Review","Disconnected","Connected","Inactive"].map(v => <option key={v}>{v}</option>)}
+          </select></label>}
           <label>Status <select value={['frozen', 'cancelled'].includes(statusFilter) ? statusFilter : ''} onChange={(e) => rosterFilter('status', e.target.value)}><option value="">All</option><option value="frozen">Frozen</option><option value="cancelled">Cancelled</option></select></label></div>
         </>}
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{selectableRoster && <th><input type="checkbox" aria-label="Select all visible students" disabled={busy || !visibleRoster.length}
@@ -383,11 +392,15 @@ export function AdminLabs({ csrf }: { csrf: string }) {
             onClick={(e) => { if (selectableRoster && !busy && !(e.target as HTMLElement).closest('a,button,input,select,label')) selectRoster(member.id); }}
             onKeyDown={(e) => { if (selectableRoster && !busy && e.target === e.currentTarget && ['Enter', ' '].includes(e.key)) { e.preventDefault(); selectRoster(member.id); } }}>{selectableRoster && <td><input type="checkbox" aria-label={`Select ${member.roll_number}`} disabled={busy}
               checked={selectedRoster.includes(member.id)} onChange={() => selectRoster(member.id)} /></td>}<td><Link to={`/admin/labs/${lab.id}/students/${member.id}`}>{member.roll_number}</Link></td><td>{member.name}</td>
-            <td>{member.bound_at ? `Bound · ${member.last_ip}` : "Not bound"}{member.ip_changed && <span className="block">IP changed (original {member.bound_ip})</span>}</td>
+            <td>{lab.strict_ip && <Badge member={members[member.id]} />}{member.bound_at ? `Bound · ${member.last_ip}` : "Not bound"}{member.ip_changed && <span className="block">IP changed (original {member.bound_ip})</span>}</td>
             <td><span className={member.cancelled ? 'notice-danger rounded px-2 py-1' : member.frozen ? "notice-warning rounded px-2 py-1" : ""}>{member.cancelled ? `Cancelled by ${member.cancelled_by_name || "admin"} · ${member.cancel_reason}` : member.frozen ? `Frozen by ${member.frozen_by_name || "admin"} · ${member.freeze_reason}` : "Enabled during lab"}</span></td><td><div className="flex flex-wrap gap-2">
               <button disabled={busy || !!lab?.archived_at} onClick={() => rosterAction(member, "freeze")}>{member.frozen ? "Unfreeze" : "Freeze"} {member.roll_number}</button>
               <button disabled={busy || !!lab?.archived_at} onClick={() => { void cancellation(member); }}>{member.cancelled ? 'Reinstate' : 'Cancel'} {member.roll_number}</button>
-              <button disabled={busy || !member.bound_at} onClick={() => rosterAction(member, "release")}>Release browser {member.roll_number}</button>
+              {members[member.id]?.locked && <button disabled={busy || !!lab.archived_at} onClick={() => {
+                const reason = prompt("Reason for unlocking access on the original IP")?.trim();
+                if (reason) void perform(() => api<void>(`/admin/labs/${lab.id}/students/${member.id}/unlock`, {method:"POST", body:JSON.stringify({reason})}, csrf));
+              }}>Unlock access</button>}
+              <button disabled={busy || !member.bound_at || !!members[member.id]?.locked} onClick={() => rosterAction(member, "release")}>Release browser {member.roll_number}</button>
               {setupOpen && <button disabled={busy || !!lab?.archived_at} onClick={() => { if (confirm(`Remove ${member.roll_number} from enrollment?${lab.phase === 'Scheduled' && lab.students.length === 1 ? ' This removes the schedule and returns the lab to Draft.' : ''}`)) void perform(async () => { await mutate(`/students/${member.id}?version=${lab.version}`, "DELETE"); if (studentId) setDestination(`/admin/labs/${lab.id}/students`); }); }}>Remove student</button>}
             </div></td></tr>)}</tbody></table></div>
       </section>

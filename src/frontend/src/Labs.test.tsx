@@ -649,3 +649,24 @@ test('admin can save or clear blocked IPs during a running lab', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save blocked IPs' }));
   await waitFor(() => expect(lab.blocked_ips).toEqual([]));
 });
+
+test("strict lab shows network evidence and requires a reason to unlock", async () => {
+  live();
+  const member = { id: "student", name: "Ada", roll_number: "001A", bound_at: summary.starts_at };
+  const lab = { ...summary, version: 1, strict_ip: true, tasks: [], pdfs: [], students: [member], announcements: [] };
+  const network = { members: { student: { locked: summary.server_time, original: "192.0.2.1", changed: "192.0.2.2" } },
+    history: [{ created_at: summary.server_time, action: "network_locked", detail: { ip: "192.0.2.2" } }] };
+  const fetchMock = vi.fn(async (path: string) => ({ ok: true, status: path.endsWith("/unlock") ? 204 : 200,
+    json: async () => path.includes("/network?") ? network : path === "/api/admin/labs/lab" ? lab : [] }));
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("prompt", vi.fn().mockReturnValueOnce(" ").mockReturnValueOnce("Verified"));
+  renderRoute(<AdminLabs csrf="csrf" />, "/admin/labs/lab/students/student");
+  const unlock = await screen.findByRole("button", {name: "Unlock access"});
+  expect(screen.getByText("IP changed · locked")).toBeTruthy();
+  expect(screen.getByText("192.0.2.2")).toBeTruthy();
+  fireEvent.click(unlock);
+  expect(fetchMock.mock.calls.some(([path]) => path.endsWith("/unlock"))).toBe(false);
+  fireEvent.click(unlock);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/admin/labs/lab/students/student/unlock",
+    expect.objectContaining({method: "POST", body: JSON.stringify({reason: "Verified"})})));
+});

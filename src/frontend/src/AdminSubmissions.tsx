@@ -11,7 +11,7 @@ type Submission = { id: string; revision_id: string; filename: string; language?
   compiler_feedback: string | null; compiler_truncated: boolean; restriction?: Restriction; best_for_review?: boolean };
 type AdminSubmission = Submission & { account_id: string; roll_number: string; name: string; attempt_count: number; fault: string | null;
   client_ip: string; client_mac: string | null; passed: number | null; total: number | null; marks: string | null; maximum_marks: string | null;
-  deleted_at: string | null; delete_reason: string | null; rejudge_status: string | null; ip_changed: boolean; mac_changed: boolean };
+  deleted_at: string | null; delete_reason: string | null; rejudge_status: string | null; after_gap?: boolean; ip_changed: boolean; mac_changed: boolean };
 type SubmissionDetail = AdminSubmission & { size: number; source: string; score_numerator: string | null; score_denominator: string | null;
   official_run_id: string | null; run_id: string | null; result_revision_id: string | null;
   history: { id: string; revision_id: string; verdict: string; finished_at: string }[];
@@ -82,7 +82,7 @@ export function AdminSubmissions({ labId, csrf, tasks, students, accountId, revi
           {row.rejudge_status && <p className="text-amber-800">Rejudge: {row.rejudge_status}</p>}
           <RestrictionNotice restriction={row.restriction} />{row.compiler_feedback && <details><summary>Compiler feedback</summary><pre className="max-w-xl overflow-x-auto whitespace-pre-wrap">{row.compiler_feedback}</pre></details>}
           {row.compiler_truncated && <p>Compiler feedback truncated.</p>}</td>
-        <td>{row.attempt_count}</td><td>{row.client_ip}<br />{row.client_mac || "MAC unavailable"}{(row.ip_changed || row.mac_changed) && <p className="text-amber-800">Possible PC switch · {row.ip_changed && 'IP changed'}{row.ip_changed && row.mac_changed && ', '}{row.mac_changed && 'MAC changed'}</p>}</td><td>{row.fault || "—"}
+        <td>{row.attempt_count}</td><td>{row.after_gap && <p className="notice-warning">Within 60s of reconnect</p>}{row.client_ip}<br />{row.client_mac || "MAC unavailable"}{(row.ip_changed || row.mac_changed) && <p className="text-amber-800">Possible PC switch · {row.ip_changed && 'IP changed'}{row.ip_changed && row.mac_changed && ', '}{row.mac_changed && 'MAC changed'}</p>}</td><td>{row.fault || "—"}
           {(row.status === "Judging delayed" || row.rejudge_status === 'delayed') && <button onClick={() => { void retry(row); }}>Retry judging</button>}</td></tr>)}</tbody>
     </table>{!rows.length && <p>No submissions.</p>}</div>
     <div className="flex gap-2"><button disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 100))}>Newer submissions</button>
@@ -127,6 +127,7 @@ export function AdminSubmissionDetail({ labId, submissionId, csrf, released, arc
         {(row.status === 'Judging delayed' || row.rejudge_status === 'delayed') && <button disabled={busy || archived} onClick={() => { void action('retry'); }}>Retry judging</button>}</div>
       {row.deleted_at && <p className="notice notice-danger">Deleted · Excluded from marks · {row.delete_reason}</p>}
       {row.rejudge_status && <p className="notice notice-warning">Rejudge: {row.rejudge_status}. Previous official results remain visible until replacement.</p>}
+      {row.after_gap && <p className="notice notice-warning">Submitted within 60 seconds of reconnecting</p>}
       {(row.ip_changed || row.mac_changed) && <p className="notice notice-warning">Possible PC switch: {row.ip_changed && 'IP changed'}{row.ip_changed && row.mac_changed && ', '}{row.mac_changed && 'MAC changed'}. Address differences are not proof.</p>}
       <p><Link to={`/admin/labs/${labId}/students/${row.account_id}`}>{row.roll_number} · {row.name}</Link>{" · "}
         <Link to={`/admin/labs/${labId}/tasks/${row.revision_id}`}>Task</Link></p>
