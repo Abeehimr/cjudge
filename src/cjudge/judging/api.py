@@ -16,6 +16,7 @@ from cjudge.identity.api import admin, admin_write, COOKIE, no_store, same_origi
 from cjudge.judging import queue
 from cjudge.judging.worker import pool_size
 from cjudge.labs.api import ReasonInput
+from cjudge.labs.network import CHANNEL as NETWORK_CHANNEL
 from cjudge.submissions import workers, attempts, jobs
 from cjudge.submissions.api import transaction
 from cjudge.tasks.api import json_input
@@ -113,7 +114,7 @@ async def feedback(lab_id: UUID, request: Request, actor: dict = Depends(admin_w
 
 
 @router.get('/isolates/events')
-async def isolate_events(request: Request, account: dict = Depends(admin)):
+async def isolate_events(request: Request, account: dict = Depends(admin), network: bool = False):
     if request.headers.get('origin') is not None:
         same_origin(request)
     def authorize():
@@ -131,7 +132,7 @@ async def isolate_events(request: Request, account: dict = Depends(admin)):
     deadline = time.monotonic() + max(0, (expires - identity.now()).total_seconds())
     async def stream():
         try:
-            async with hub.subscribe(queue.ADMIN_CHANNEL, account['id']) as pending:
+            async with hub.subscribe(NETWORK_CHANNEL if network else queue.ADMIN_CHANNEL, account['id']) as pending:
                 yield 'event: refresh\ndata: {}\n\n'
                 while not await request.is_disconnected():
                     remaining = deadline - time.monotonic()

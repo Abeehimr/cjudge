@@ -351,8 +351,10 @@ def student_access(conn: sa.Connection, lab_id: UUID, account: dict, request: Re
         raise labs.LabError(404, 'Lab not found')
     row, token = lab_binding.access(conn, lab, account['id'], request.cookies.get(COOKIE),
         request.cookies.get(lab_binding.cookie_name(lab_id)), lab_binding.client_ip(request), enter=enter, readonly=readonly)
-    if not readonly and lab['strict_ip'] and labs.phase(lab, labs.now(conn)) == 'Running':
-        network.contact(conn, lab_id, account['id'], row['bound_ip'], labs.now(conn))
+    if not readonly and lab['strict_ip']:
+        now = labs.now(conn)
+        if labs.phase(lab, now) == 'Running':
+            network.contact(conn, lab_id, account['id'], row['bound_ip'], now)
     return lab, row, token
 
 
@@ -859,6 +861,8 @@ def heartbeat(lab_id: UUID, request: Request, account: dict = Depends(student_wr
             RETURNING p.seen
         """), dict(lab=lab_id, student=account['id'], binding=identity.token_digest(token),
                    ip=lab_binding.normalized_ip(lab_binding.client_ip(request)))).first():
+            # Only a replaceable presence timestamp changed. Keep incident commits durable.
+            conn.exec_driver_sql("SET LOCAL synchronous_commit = off")
             return
         lab, row, _ = student_access(conn, lab_id, account, request, readonly=True)
         now = labs.now(conn)
@@ -881,5 +885,51 @@ async def unlock(lab_id: UUID, student_id: UUID, request: Request, actor: dict =
                 labs.enrollments.c.account_id == student_id).values(network_locked_at=None))
             identity.audit(conn, 'network_unlocked', actor['id'], student_id,
                            detail={'lab_id': str(lab_id), 'reason': body.reason.strip()})
-            network.notify(conn, student_id)
+            network.notify(conn)
+            labs.notify(conn, account_id=student_id)
     await run_in_threadpool(change)
+
+
+@admin_router.get('/{lab_id}/network')
+def network_status(lab_id: UUID, student_id: UUID | None = None, offset: int = Query(0, ge=0)) -> dict:
+    with transaction() as conn:
+        lab = labs.find(conn, lab_id, lock=False)
+        rows = conn.execute(sa.text("""
+            WITH gaps AS (
+                SELECT account_id, seen, resumed, alerted,
+                  count(*) OVER (PARTITION BY account_id ORDER BY seen
+                    RANGE BETWEEN interval '15 minutes' PRECEDING AND CURRENT ROW) AS repeats
+                FROM lab_gaps WHERE lab_id=:lab
+            ), summary AS (
+                SELECT account_id, bool_or(alerted OR repeats >= 3) AS review,
+                  max(seen) FILTER (WHERE resumed IS NULL) AS missing_since
+                FROM gaps GROUP BY account_id
+            )
+            SELECT e.account_id, e.network_locked_at AS locked, e.bound_ip AS original,
+              p.seen, s.review, coalesce(p.seen=s.missing_since,false) AS missing,
+              (SELECT detail->>'ip' FROM audit_events a WHERE a.action='network_locked'
+                AND a.subject_id=e.account_id AND a.detail->>'lab_id'=CAST(:lab AS text)
+                AND e.network_locked_at IS NOT NULL ORDER BY a.id DESC LIMIT 1) AS changed
+            FROM lab_enrollments e LEFT JOIN lab_presence p USING (lab_id,account_id)
+            LEFT JOIN summary s USING (account_id) WHERE e.lab_id=:lab
+        """), {'lab':lab_id}).mappings()
+        running = labs.phase(lab, labs.now(conn)) == 'Running'
+        members = {str(r['account_id']): dict(r, seen=r['seen'] if running else None) for r in rows}
+        outage = conn.execute(sa.text("""
+            SELECT max(seen) FROM (
+                SELECT seen, count(*) OVER (ORDER BY seen RANGE BETWEEN
+                    interval '30 seconds' PRECEDING AND CURRENT ROW) AS affected
+                FROM lab_gaps WHERE lab_id=:lab
+            ) clusters WHERE affected >= 5
+        """), {'lab':lab_id}).scalar()
+        history = []
+        if student_id:
+            labs.enrollment(conn, lab_id, student_id, lock=False)
+            history = [dict(r) for r in conn.execute(sa.text("""
+                SELECT action, created_at, detail FROM audit_events
+                WHERE detail->>'lab_id'=CAST(:lab AS text) AND subject_id=:student
+                  AND action IN ('network_connected','network_gap','network_return','network_locked',
+                    'network_unlocked','lab_binding_released')
+                ORDER BY id DESC OFFSET :offset LIMIT 100
+            """), dict(lab=lab['id'], student=student_id, offset=offset)).mappings()]
+        return dict(members=members, history=history, outage=outage)

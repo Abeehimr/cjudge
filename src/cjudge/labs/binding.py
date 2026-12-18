@@ -62,6 +62,9 @@ def access(conn: sa.Connection, lab: dict, account_id: UUID, session_token: str 
     if lab.get('archived_at'):
         raise labs.LabError(404, 'Lab not found')
     blocked = normalized_ip(ip) in lab.get('blocked_ips', [])
+    if blocked and not (lab.get('strict_ip') and row['binding_hash'] and
+                        normalized_ip(row['bound_ip']) != normalized_ip(ip)):
+        raise labs.LabError(403, 'Access to this lab is blocked from your IP address.')
     timestamp = labs.now(conn)
     session = conn.execute(sa.select(identity.sessions.c.token_hash).where(
         identity.sessions.c.account_id == account_id,
@@ -74,7 +77,7 @@ def access(conn: sa.Connection, lab: dict, account_id: UUID, session_token: str 
     monitored = lab['strict_ip'] and labs.phase(lab, timestamp) == 'Running'
     if row['network_locked_at']:
         raise labs.LabError(423, 'Lab access locked after IP change. Contact admin.')
-    if blocked and not (monitored and row['binding_hash'] and normalized_ip(row['bound_ip']) != normalized_ip(ip)):
+    if blocked and not monitored:
         raise labs.LabError(403, 'Access to this lab is blocked from your IP address.')
     new_token = None
     if row['binding_hash'] is None:

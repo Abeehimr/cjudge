@@ -5,7 +5,14 @@ from uuid import UUID
 import sqlalchemy as sa
 
 from cjudge import identity, labs
-from cjudge.judging.queue import notify
+from cjudge.events import publish
+
+# Network changes should not cause every admin judge panel to reload.
+CHANNEL = UUID(int=1)
+
+
+def notify(conn: sa.Connection) -> None:
+    publish(conn, lab_id=CHANNEL)
 
 
 def incident(conn: sa.Connection, lab_id: UUID, student: UUID, action: str, **detail) -> None:
@@ -50,8 +57,9 @@ def contact(conn: sa.Connection, lab_id: UUID, student: UUID, ip: str, now: date
 
 
 def clear(conn: sa.Connection, lab_id: UUID, student: UUID) -> None:
-    conn.execute(sa.text('DELETE FROM lab_presence WHERE lab_id=:lab AND account_id=:student'),
-                 dict(lab=lab_id, student=student))
+    if conn.execute(sa.text('DELETE FROM lab_presence WHERE lab_id=:lab AND account_id=:student'),
+                    dict(lab=lab_id, student=student)).rowcount:
+        notify(conn)
 
 
 def sweep() -> None:
@@ -67,7 +75,7 @@ def sweep() -> None:
             WHERE l.strict_ip AND :now BETWEEN l.starts_at AND l.ends_at
               AND l.archived_at IS NULL AND l.first_released_at IS NULL
               AND p.seen <= :cutoff AND (g.seen IS NULL OR (NOT g.alerted AND p.seen <= :long))
-            FOR UPDATE OF p SKIP LOCKED
+            FOR UPDATE OF p SKIP LOCKED FOR KEY SHARE OF e SKIP LOCKED
         """), dict(now=now, cutoff=now-timedelta(seconds=30), long=now-timedelta(seconds=120)))
         for lab, student, seen, ip in rows:
             gap(conn, lab, student, seen, ip, now, False)

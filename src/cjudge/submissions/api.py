@@ -73,6 +73,7 @@ class AdminSubmission(SubmissionOutput):
     rejudge_status: str | None
     marks: str | None
     maximum_marks: str | None
+    after_gap: bool = False
     ip_changed: bool = False
     mac_changed: bool = False
 
@@ -152,7 +153,7 @@ def output(row: dict, feedback: str, *, admin_view: bool = False, early_feedback
         result.update(compiler_feedback='\n'.join(diagnostic.splitlines()[:20]) if short else diagnostic,
                       compiler_truncated=bool(row['compiler_truncated'] or short and len(diagnostic.splitlines()) > 20))
     if admin_view:
-        computed = {'accepted_revision_id', 'rejudge_status', 'ip_changed', 'mac_changed', 'marks', 'maximum_marks'}
+        computed = {'after_gap', 'accepted_revision_id', 'rejudge_status', 'ip_changed', 'mac_changed', 'marks', 'maximum_marks'}
         result.update({key: row[key] for key in AdminSubmission.model_fields if key not in SubmissionOutput.model_fields and key not in computed})
         result.update(accepted_revision_id=row['revision_id'], rejudge_status=(
             'Staged' if row['batch_id'] and row['state'] == 'complete' else row['state'])
@@ -211,12 +212,20 @@ def detail(lab_id: UUID, submission_id: UUID, request: Request, account: dict = 
             and not released, results_visible=released)
 
 
+def after_gap():
+    return sa.literal_column("""EXISTS (
+        SELECT 1 FROM lab_gaps g WHERE g.lab_id=submissions.lab_id
+          AND g.account_id=submissions.account_id
+          AND submissions.accepted_at BETWEEN g.resumed AND g.resumed + interval '60 seconds'
+    )""", sa.Boolean()).label('after_gap')
+
+
 @admin_router.get('', response_model=list[AdminSubmission])
 def admin_history(lab_id: UUID, offset: int = Query(default=0, ge=0),
                   account_id: UUID | None = None, revision_id: UUID | None = None, order: Literal['latest', 'best'] = 'latest'):
     with transaction() as conn:
         labs.find(conn, lab_id, shared=True)
-        selection = query(lab_id)
+        selection = query(lab_id).add_columns(after_gap())
         if account_id:
             selection = selection.where(store.submissions.c.account_id == account_id)
         if revision_id:
@@ -234,7 +243,7 @@ def admin_history(lab_id: UUID, offset: int = Query(default=0, ge=0),
                                 .offset(offset).limit(100)).mappings()
         flags = review.network_flags(conn, lab_id)
         best = review.best_for_review(conn, lab_id, account_id)
-        return [dict(output(row, 'full', admin_view=True), best_for_review=row['id'] in best, **flags.get(row['account_id'], {})) for row in rows]
+        return [dict(output(row, 'full', admin_view=True), after_gap=row['after_gap'], best_for_review=row['id'] in best, **flags.get(row['account_id'], {})) for row in rows]
 
 
 @admin_router.get('/{submission_id}/source')
@@ -268,6 +277,8 @@ def admin_detail(lab_id: UUID, submission_id: UUID, run_id: UUID | None = None):
             row['result_config'] = conn.execute(sa.select(tasks.revisions.c.config)
                 .where(tasks.revisions.c.id == selected['revision_id'])).scalar_one()
         result = output(row, 'full', admin_view=True)
+        result['after_gap'] = conn.execute(sa.select(after_gap()).select_from(store.submissions)
+            .where(store.submissions.c.id == submission_id)).scalar_one()
         result['official_run_id'] = official_run_id
         result['history'] = [dict(item) for item in conn.execute(sa.select(store.runs.c.id, store.runs.c.revision_id,
             store.runs.c.verdict, store.runs.c.finished_at).where(store.runs.c.submission_id == submission_id)

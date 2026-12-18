@@ -60,6 +60,7 @@ def test_lab_ip_policy(ta_database, tmp_path, monkeypatch):
             conn.execute(sa.update(labs.labs).where(labs.labs.c.id == lab_id).values(strict_ip=True))
         beat = student_path + '/heartbeat'
         assert write(learner, beat, {}, sc).status_code == 204
+        assert write(learner, beat, {}, sc).status_code == 204
         with identity.engine().begin() as conn:
             conn.exec_driver_sql("UPDATE lab_presence SET seen=now()-interval '3 minutes'")
         network.sweep()
@@ -73,8 +74,29 @@ def test_lab_ip_policy(ta_database, tmp_path, monkeypatch):
         assert learner.get(student_path).status_code == 401
         sc = login(learner, 'IP-001', password)['csrf_token']
         assert learner.get(student_path).status_code == 423
+        view = admin.get(admin_path + "/network", params={"student_id": str(student)}).json()
+        assert view["members"][str(student)]["changed"] == "192.0.2.2"
+        assert view["history"][0]["action"] == "network_locked"
+        assert admin.get(admin_path + "/submissions").status_code == 200
         path = f'{admin_path}/students/{student}'
         assert write(admin, path + '/release', {'reason':'PC'}, csrf).status_code == 423
         assert write(admin, path + '/unlock', {'reason':' '}, csrf).status_code == 400
         assert write(admin, path + '/unlock', {'reason':'Verified'}, csrf).status_code == 204
         assert write(learner, beat, {}, sc).status_code == 204
+        assert learner.get(admin_path + '/network').status_code == 403
+        assert write(learner, beat, {}, 'invalid').status_code == 403
+        with identity.engine().begin() as conn:
+            other = identity.add_student(conn, 'IP-002', 'Frequent gaps')
+            conn.execute(sa.insert(labs.enrollments).values(lab_id=lab_id, account_id=other))
+            for minutes in (8, 6, 4):
+                network.gap(conn, lab_id, other, now - timedelta(minutes=minutes), '192.0.2.3',
+                            now - timedelta(minutes=minutes-1), True)
+            for i in range(5):
+                account = identity.add_student(conn, f'OUT-{i}', 'Outage')
+                conn.execute(sa.insert(labs.enrollments).values(lab_id=lab_id, account_id=account))
+                network.gap(conn, lab_id, account, now - timedelta(seconds=40+i), '192.0.2.4', now, True)
+        status = admin.get(admin_path + '/network').json()
+        assert status['outage']
+        assert status['members'][str(other)]['review']
+        assert not status['members'][str(account)]['review']
+        assert not status['members'][str(student)]['missing']
