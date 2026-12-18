@@ -385,8 +385,13 @@ Merged M34 and M35 into master. Combined regression: 97 backend tests passed (13
 
 ## M36 — Network monitoring and IP enforcement
 
-- [ ] Track presence for running strict-IP labs and retain incidents.
-- [ ] Revoke sessions on verified IP changes. Require admin unlock with reason.
-- [ ] Stagger 10-second browser heartbeats and handle reconnects across tabs.
-- [ ] Show live admin alerts, network filters, student history and related submissions.
-- [ ] Verify migrations, access controls, outages and matched 150-student load.
+- [x] Track presence for running strict-IP labs and retain incidents.
+- [x] Revoke sessions on verified IP changes. Require admin unlock with reason.
+- [x] Stagger 10-second browser heartbeats and handle reconnects across tabs.
+- [x] Show live admin alerts, network filters, student history and related submissions.
+- [x] Verify migrations, access controls, outages and matched 150-student load.
+- [ ] Deploy migration and rebuilt services on approval. Verify distinct client IPs and browser behavior on the physical LAN.
+
+Automated checks passed with 97 backend tests, 13 skips, a separate disposable PostgreSQL IP gate, 113 frontend tests and production build.
+
+One lab with 150 SSE clients, 18,000 reads and 150 uploads on three sandboxes. Final monitoring run completed 1,875 heartbeats at 79.9 ms p95, reads at 115 ms p95 and uploads at 342 ms p95. Zero read failures and all submissions judged within 60.5 seconds. The baseline measured 1,215 ms reads and 14,233 ms uploads at p95. Average sampled API plus database CPU was 231% off and 176% on (100% equals one core). High run variance prevents isolating CPU overhead. One earlier monitored run had 351 ms heartbeat p95 and another timed out during upload. The final run used a 60-second client timeout with unchanged latency targets. Browser throttling fallback was tested separately.

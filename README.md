@@ -362,3 +362,13 @@ No migration is needed; rebuild API and web when deploying. API coverage is in `
 - **Admin → Labs → lab → Overview → Blocked student IPs:** enter one IPv4 or IPv6 address per line and save. Clear the list and save to unblock. Changes work during running labs and apply to subsequent student requests and live connection revalidation. Blocks use the IP observed by cJudge; a shared proxy address may represent several PCs.
 
 For an existing installation, rebuild the API, web and worker images, stop API/worker, run `docker compose run --rm api alembic upgrade head`, then restart with `docker compose --profile judging up -d web worker`. Migration `20261126_blocked_ips` defaults existing labs to no blocked IPs.
+
+### M36 network monitoring
+
+Run the database upgrade and rebuild the API and web images before use. Enable **Require original client IP** before starting a lab. Confirm that two lab PCs show distinct addresses in the roster. A shared proxy can hide changes.
+
+The open lab page sends a small check every 10 seconds. **Lab → Students → Network** filters the roster. Open a student for the incident timeline. A verified IP change signs the student out and locks that lab. **Unlock access** requires an admin reason and keeps the original IP, browser and password. To change PCs, unlock first, then release the browser and provide the new password.
+
+Gaps of 30 seconds or more appear in history. Review alerts cover two minutes without contact or three gaps within 15 minutes. Five gaps starting within 30 seconds suggest a shared outage. Submissions within 60 seconds of reconnection carry a warning. These indicators do not change marks. Closing or suspending a tab can cause gaps. cJudge cannot observe alternate addresses that never reach it.
+
+For the disposable load test, run `python scripts/acceptance.py --performance-only --mixed --mixed-labs 1 --keep-live --heartbeats`. Omit `--heartbeats` for comparison. Both runs share host resources with any active services.
