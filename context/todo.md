@@ -382,3 +382,11 @@ Integration when applicable: test TA reviews with maximum changes, cancellations
 - [ ] Live LAN verification and deployment.
 
 Merged M34 and M35 into master. Combined regression: 97 backend tests passed (13 PostgreSQL-dependent skips), 110 frontend tests passed, and production build passed. M35 integration gate passed separately.
+
+## M36 — Network monitoring and IP enforcement
+
+- [ ] Track presence for running strict-IP labs and retain incidents.
+- [ ] Revoke sessions on verified IP changes. Require admin unlock with reason.
+- [ ] Stagger 10-second browser heartbeats and handle reconnects across tabs.
+- [ ] Show live admin alerts, network filters, student history and related submissions.
+- [ ] Verify migrations, access controls, outages and matched 150-student load.
