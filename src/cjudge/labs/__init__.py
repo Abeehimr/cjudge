@@ -31,6 +31,7 @@ enrollments = sa.Table('lab_enrollments', metadata,
     sa.Column('frozen_by', sa.Uuid()),
     sa.Column('cancelled', sa.Boolean(), nullable=False, server_default=sa.false()),
     sa.Column('cancel_reason', sa.String(500)), sa.Column('cancelled_by', sa.Uuid()),
+    sa.Column('network_locked_at', sa.DateTime(timezone=True)),
     sa.Column('binding_hash', sa.String(64)), sa.Column('bound_ip', sa.String(45)),
     sa.Column('last_ip', sa.String(45)), sa.Column('ip_changed', sa.Boolean()),
     sa.Column('bound_at', sa.DateTime(timezone=True)))
