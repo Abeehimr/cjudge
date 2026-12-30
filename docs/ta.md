@@ -67,6 +67,4 @@ For discrepancies, give admin the roll number, lab/task, submission ID, acceptan
 
 **Needs recheck** means automatic grading changed after TA marks were saved. Ask admin to acknowledge the existing review or reopen it. TA marks never appear on student pages or the scoreboard.
 
-<!--> **Screenshot T5 — TA marking:** Show claimed student, suggested TA marks, automatic scores, Save marks, provisional total, and Finalize. -->
 
-<!--> **Screenshot T4 — Retained result:** Show the **Judge result** selector, an older run selected, the retained-run warning, and official versus run marks.-->

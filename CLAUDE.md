@@ -4,23 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
-AGENTS.md (imported above) holds the workflow, style and security rules. Its status summary is out of date: submissions, judging, marks, release, TA tools, C++17 and network monitoring are all implemented. `context/todo.md` is the module checklist, and `README.md` has setup, operations and per-module upgrade notes.
-
 ## Commands
 
-Single tests:
+`docs/development.md` lists tests, single-test runs and gates; `README.md` covers running the app. Pitfalls:
 
-```sh
-uv run pytest tests/test_marks.py -q -k <name>
-npm run test --prefix src/frontend -- Marks.test.tsx -t "<name>"
-```
-
-- Several API tests (TA, C++17, IP blocks, source restrictions, task replace) are **skipped** unless `CJUDGE_TA_GATE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres` points at a server where they may create and drop temporary databases.
+- API tests that need PostgreSQL are **skipped** unless `CJUDGE_TA_GATE_URL` is set. A green run may not have covered them.
 - No linter or formatter. `npm run build --prefix src/frontend` is the type check.
-- There is no hot-reload dev stack. Source is copied into the images, so rebuild (`docker compose up -d --build web api`) to see changes. `tests/` is not in the API image, so gates mount it.
-- Gates that run real code use the `worker` image and need the runtime worker stopped (`docker compose stop worker`) to avoid isolate box conflicts. Several also need `migrations/` and `alembic.ini` mounted. Exact invocations are in `README.md`.
-- `requirements.txt` is what the images install. After changing dependencies, regenerate it: `uv export --no-emit-project --no-dev --no-hashes -o requirements.txt`.
-- Migrations are handwritten (no autogenerate) in `migrations/versions/`. Chain `down_revision` from the current head, which filename order does not always show. Stop `api` and `worker`, then run `docker compose run --rm api alembic upgrade head`.
+- No hot reload. Source is copied into the images, so rebuild to see changes. `tests/` is not in the API image, so gates mount it.
+- Sandbox gates conflict with the runtime worker; stop it first. Never run gates on a server with a live lab.
+- The Compose project name comes from the folder name, and the data volumes from the project name. Moving `compose.yaml` or renaming the folder makes existing data seem to vanish.
+- `requirements.txt` is what the images install, and is generated from `pyproject.toml`.
+- Migrations are handwritten; chain `down_revision` from the current head, which filename order does not always show.
 
 ## Architecture
 
@@ -39,5 +33,3 @@ Services (`compose.yaml`): nginx `web` (serves the React build, proxies `/api`),
 **Client IP and limits.** The student IP comes from nginx's `X-Real-IP` (Uvicorn runs with `--no-proxy-headers`). Upload size limits, SSE paths and timeouts are set per location in `deploy/nginx.conf`, so new large-body or streaming routes need changes there. The CSP is `default-src 'self'` and labs run offline, so do not load external assets.
 
 **Format compatibility.** Task ZIPs and lab archives are versioned. New versions must keep older task imports and older archive receipt verification working.
-
-`docs/schema.md` stops at revision `20261013_ta_labs`; trust `migrations/` for later schema.

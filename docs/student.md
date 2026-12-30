@@ -90,7 +90,6 @@ If the instructor enables **Scoreboard**, open it from lab navigation. Standings
 
 After a correction, read the updated statement. Keep unconfirmed uploads unchanged until resolved.
 
-<!--> **Screenshot S6 — Recovery:** Show **Acceptance not confirmed** and **Retry upload**; add a cooldown or paused-submission capture.-->
 
 ## 7. Finish
 
