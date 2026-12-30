@@ -1,73 +1,135 @@
+<div align="center">
+
 # cJudge
 
-**An offline judge for C and C++ programming labs.**
+**An offline judge for C and C++ programming labs**
 
-Students open a browser on the lab network, read the tasks and submit code. cJudge compiles it, runs it against your test cases in a sandbox, and keeps the marks. It runs on one Linux server, and labs need no internet.
+Students submit from the browser. cJudge compiles, tests and marks their code in a sandbox.<br>
+One Linux server. No internet needed during labs.
 
-![Lab scoreboard with ranks, marks and solve times for each task](docs/imgs/admin-scoreboard.png)
+<img src="https://img.shields.io/badge/Python-3.14+-3776AB?logo=python&logoColor=white" alt="Python 3.14+">
+<img src="https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white" alt="FastAPI backend">
+<img src="https://img.shields.io/badge/React-19-20232A?logo=react&logoColor=white" alt="React 19">
+<img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 17">
+<img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose">
+
+[**Install**](#install) · [**Daily commands**](#daily-commands) · [**Fix a problem**](#fix-a-problem) · [**Guides**](#guides)
+
+<img src="docs/imgs/admin-scoreboard.png" width="850" alt="Lab scoreboard with ranks, marks and solve times for each task">
+
+</div>
 
 ## Used in real labs
 
-In its first term, October to December 2026, cJudge ran 8 graded university labs:
+In its first term, October to December 2026, cJudge ran 8 graded university labs.
 
-- **6,700+ submissions** from **135 students**
-- **120,000+ test case runs**
-- **39 tasks**, with up to 107 students submitting in one lab
-- **10 TAs** reviewing and marking
+<div align="center">
 
-It is also load tested with 150 simulated students at once.
+| 6,700+ | 135 | 120,000+ | 39 | 10 |
+| :---: | :---: | :---: | :---: | :---: |
+| submissions | students | test case runs | tasks | TAs |
+
+</div>
+
+Up to 107 students submitted in one lab. It is also load tested with 150 simulated students at once.
 
 ## Features
 
+<table>
+<tr>
+<td width="33%" valign="top">
+
 **For students**
-- Read tasks and submit `.c` or `.cpp` files from the browser
+
+- Read tasks and submit `.c` or `.cpp` files in the browser
 - See status, compiler errors and announcements live
 - Review source, marks and failed test cases after release
 
+</td>
+<td width="34%" valign="top">
+
 **For teachers**
-- Reuse tasks across labs, with pasted, uploaded or generated test cases
-- Score all-or-nothing or by test cases passed, with exact, token or Python checkers
-- Schedule, extend, stop and reopen labs
+
+- Reuse tasks; paste, upload or generate test cases
+- Exact, token or Python checkers, with full or partial marks
 - Fix a task mid-lab and rejudge everyone
-- Give TAs their own accounts, review pages and marks
-- Show a live scoreboard, export marks as CSV, archive a lab as ZIP
+- TA accounts, reviews and marks
+- Live scoreboard, CSV marks and ZIP archives
+
+</td>
+<td width="33%" valign="top">
 
 **For fair labs**
-- Run every program in a sandbox with no network and with time and memory limits
-- Tie each student to one browser, and optionally one IP address
-- Freeze a student, block a computer, and keep a log of staff actions
+
+- Sandbox with no network and strict time and memory limits
+- One browser per student, and optionally one IP address
+- Freeze a student or block a computer
+- A log of staff actions
+
+</td>
+</tr>
+</table>
 
 ## Screenshots
 
-Names, roll numbers and IP addresses are made up.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-**Labs**
+**Labs**<br>
+Every lab with its status and times
 
-![All labs with their status, start time and deadline](docs/imgs/admin-labs.png)
+<img src="docs/imgs/admin-labs.png" alt="Labs: Every lab with its status and times">
 
-**A task**
+</td>
+<td width="50%" valign="top">
 
-![Task page with statement, limits and sample input and output](docs/imgs/admin-task.png)
+**Task page**<br>
+Statement, limits and samples
 
-**Submissions, live during a lab**
+<img src="docs/imgs/admin-task.png" alt="Task page: Statement, limits and samples">
 
-![Submission list with passed, partial, failed and compile error results](docs/imgs/admin-submissions.png)
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-**A graded submission**
+**Live submissions**<br>
+Results arrive as students submit
 
-![Submission with source code, marks and a result for each test case](docs/imgs/submission-details.png)
+<img src="docs/imgs/admin-submissions.png" alt="Live submissions: Results arrive as students submit">
 
-**A failed test case, after results are released**
+</td>
+<td width="50%" valign="top">
 
-![Failed test case comparing input, expected output and actual output](docs/imgs/WA-case.png)
+**TA review**<br>
+TA marks next to automatic marks
 
-**TA marks next to automatic marks**
+<img src="docs/imgs/admin-reviews.png" alt="TA review: TA marks next to automatic marks">
 
-![TA review list with automatic, TA and combined marks](docs/imgs/admin-reviews.png)
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-**Task library**
+**Graded submission**<br>
+Source, marks and every test case
 
-![Reusable tasks with their number of test cases](docs/imgs/admin-library.png)
+<img src="docs/imgs/submission-details.png" alt="Graded submission: Source, marks and every test case">
+
+</td>
+<td width="50%" valign="top">
+
+**Task library**<br>
+Reusable tasks with test cases
+
+<img src="docs/imgs/admin-library.png" alt="Task library: Reusable tasks with test cases">
+
+</td>
+</tr>
+</table>
+
+<sub>Names, roll numbers and IP addresses are made up.</sub>
 
 ## How it works
 
@@ -82,30 +144,24 @@ flowchart LR
 
 A submission is saved first, then queued. A worker picks it up, compiles it, runs each test case in the sandbox and stores the result. More in [Architecture](docs/architecture.md).
 
+## Guides
+
+- [**Admin**](docs/admin.md): run a lab from start to finish
+- [**TA**](docs/ta.md): review and mark submissions
+- [**Student**](docs/student.md): sign in, submit and read results
+- [**Writing tasks**](docs/task-authoring.md): test cases, generators and checkers
+- [**Architecture**](docs/architecture.md): services, data and rules
+- [**Development**](docs/development.md): tests and changes
+
 ---
 
-## Contents
+# Run it
 
 Run all commands from this folder. New here? Start with [Install](#install).
 
-**Use it**
-- [Daily commands](#daily-commands)
-- [Before a lab](#before-a-lab)
-- [Fix a problem](#fix-a-problem)
-
-**Set it up**
-- [Install](#install)
-- [Open it to the lab network](#open-it-to-the-lab-network)
-- [Add sandboxes](#add-sandboxes)
-
-**Look after it**
-- [Update](#update)
-- [Back up](#back-up)
-- [Restore](#restore)
-
-**Guides:** [Admin](docs/admin.md) · [TA](docs/ta.md) · [Student](docs/student.md) · [Writing tasks](docs/task-authoring.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md)
-
----
+**Every day:** [Daily commands](#daily-commands) · [Before a lab](#before-a-lab) · [Fix a problem](#fix-a-problem)<br>
+**Set up:** [Install](#install) · [Lab network](#open-it-to-the-lab-network) · [Add sandboxes](#add-sandboxes)<br>
+**Look after:** [Update](#update) · [Back up](#back-up) · [Restore](#restore)
 
 ## Daily commands
 
@@ -132,6 +188,7 @@ docker compose --profile judging restart worker
 docker compose run --rm api python -m cjudge.identity reset-admin
 ```
 
+> [!CAUTION]
 > **Never add `-v` or `--volumes` to `down`.** It deletes all accounts, labs and marks.
 
 ## Before a lab
@@ -154,29 +211,16 @@ Then submit a test program from a lab computer, and check **Admin → Isolates**
 
 ## Fix a problem
 
-**Submissions stay Queued**
-Start cJudge again with the start command above.
-
-**Judging delayed**
-Read the worker logs, fix the cause, then click **Retry judging** on the submission.
-
-**Worker does not start**
-Give it more memory. See [Add sandboxes](#add-sandboxes).
-
-**Site does not open from another computer**
-Redo [Open it to the lab network](#open-it-to-the-lab-network).
-
-**Certificate warning**
-Install `certs/server.crt` on that computer.
-
-**"Too many wrong passwords"**
-The student waits for the time shown (1 minute at most), or you reset the password, which unlocks the account at once.
-
-**Student is locked out of a lab**
-**Admin → Labs → lab → Students → Release browser**, then give them the new password.
-
-**Disk is full**
-Free space elsewhere. Do not prune Docker volumes.
+| Problem | What to do |
+| --- | --- |
+| **Submissions stay Queued** | Start cJudge again with the start command above. |
+| **Judging delayed** | Read the worker logs, fix the cause, then click **Retry judging** on the submission. |
+| **Worker does not start** | Give it more memory. See [Add sandboxes](#add-sandboxes). |
+| **Site does not open from another computer** | Redo [Open it to the lab network](#open-it-to-the-lab-network). |
+| **Certificate warning** | Install `certs/server.crt` on that computer. |
+| **"Too many wrong passwords"** | The student waits for the time shown (1 minute at most), or you reset the password, which unlocks the account at once. |
+| **Student is locked out of a lab** | **Admin → Labs → lab → Students → Release browser**, then give them the new password. |
+| **Disk is full** | Free space elsewhere. Do not prune Docker volumes. |
 
 ---
 
@@ -320,6 +364,7 @@ A lab ZIP from the admin page is not a backup.
 
 ## Restore
 
+> [!CAUTION]
 > **This deletes all current data.**
 
 On a new server, first copy `env` from the backup to `.env`, then do Install step 2 without `key-init`.
