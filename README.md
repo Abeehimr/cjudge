@@ -159,7 +159,7 @@ Redo [Open it to the lab network](#open-it-to-the-lab-network).
 Install `certs/server.crt` on that computer.
 
 **"Too many wrong passwords"**
-The student waits for the time shown (5 minutes at most), or you reset the password, which unlocks the account at once.
+The student waits for the time shown (1 minute at most), or you reset the password, which unlocks the account at once.
 
 **Student is locked out of a lab**
 **Admin → Labs → lab → Students → Release browser**, then give them the new password.

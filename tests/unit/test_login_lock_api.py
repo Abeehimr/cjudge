@@ -35,8 +35,8 @@ def test_lock_is_explained_and_a_reset_clears_it(ta_database, tmp_path, monkeypa
 
         assert [attempt(client, 'lock-1', 'wrong').status_code for _ in range(5)] == [401] * 5
         locked = attempt(client, 'lock-1', password)
-        assert locked.status_code == 429 and 'locked for 5 more min' in locked.json()['detail']
-        assert 0 < int(locked.headers['retry-after']) <= 300
+        assert locked.status_code == 429 and f"locked for {locked.headers['retry-after']} more seconds" in locked.json()['detail']
+        assert 0 < int(locked.headers['retry-after']) <= 60
         with identity.engine().connect() as conn:
             assert conn.execute(sa.select(sa.func.count()).select_from(identity.audit_events)
                 .where(identity.audit_events.c.action == 'login_throttled')).scalar_one() == 1

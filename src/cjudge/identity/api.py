@@ -161,7 +161,7 @@ def _login(role: str | None, body: LoginInput, request: Request, response: Respo
     except VerificationError as exc:
         raise HTTPException(503, "Server is busy. Your password was not checked. Try again.") from exc
     if isinstance(result, int):
-        raise HTTPException(429, f"Too many wrong passwords. Your account is locked for {-(-result // 60)} more min. "
+        raise HTTPException(429, f"Too many wrong passwords. Your account is locked for {result} more seconds. "
                             "Wait, then try again, or ask staff for a new password.", headers={"Retry-After": str(result)})
     if not result:
         raise HTTPException(401, "Invalid credentials")

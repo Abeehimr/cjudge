@@ -27,7 +27,7 @@ from cjudge.events import publish
 
 KEY_FILE = Path("/var/lib/cjudge/credentials.key")
 SESSION_LIFETIME = timedelta(hours=8)
-LOGIN_WINDOW = timedelta(minutes=5)
+LOGIN_WINDOW = timedelta(minutes=1)
 PASSWORD_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 _hasher = PasswordHasher()
 _hash_slots = BoundedSemaphore(4)

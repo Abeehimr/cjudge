@@ -84,7 +84,7 @@ If the instructor enables **Scoreboard**, open it from lab navigation. Standings
 | Acceptance not confirmed | Keep the page open and click **Retry upload** for the same file. It can recover an already accepted upload even after the deadline. |
 | Submissions paused | Contact the instructor. Materials and previous submissions remain readable. |
 | Browser binding lost / IP blocked | Ask admin to release the binding, then sign in and enter again. |
-| Too many wrong passwords | Your account is locked for up to **5 minutes**, even for the right password. Wait for the time shown, or ask staff for a new password. |
+| Too many wrong passwords | Your account is locked for up to **1 minute**, even for the right password. Wait for the time shown, or ask staff for a new password. |
 | Login expired | Sign in again using the same browser. |
 | Updates reconnecting | Check the lab network; use **Refresh lab** or **Refresh submissions**. |
 | Lab ended | New uploads are closed. Ask the instructor about any extension. |
