@@ -1,27 +1,47 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 
+type Listener = { refresh: () => void; status: (text: string) => void };
+type Stream = { listeners: Set<Listener>; status: string; refreshed: boolean; close: () => void };
+// Browsers cap connections per site, so every box on a page shares one stream per URL.
+const streams = new Map<string, Stream>();
+
+function openStream(url: string): Stream {
+  let source: EventSource, timer: ReturnType<typeof setTimeout> | undefined;
+  const stream: Stream = { listeners: new Set(), status: "", refreshed: false,
+    close: () => { source.close(); clearTimeout(timer); if (streams.get(url) === stream) streams.delete(url); } };
+  function setStatus(text: string) { stream.status = text; stream.listeners.forEach((listener) => listener.status(text)); }
+  function connect() {
+    source = new EventSource(url);
+    source.onopen = () => setStatus("Live updates connected");
+    source.onerror = () => setStatus("Updates reconnecting…");
+    source.addEventListener("refresh", () => { stream.refreshed = true; stream.listeners.forEach((listener) => listener.refresh()); });
+    source.addEventListener("denied", () => { stream.close(); setStatus("Login expired. Sign in again."); window.dispatchEvent(new Event("cjudge-session-expired")); });
+    source.addEventListener("reconnect", () => { source.close(); setStatus("Updates reconnecting…"); timer = setTimeout(connect, 3000); });
+  }
+  connect();
+  streams.set(url, stream);
+  return stream;
+}
+
 export function useAdminEvents(refresh: () => Promise<void>, network = false) {
   const callback = useRef(refresh); callback.current = refresh;
   const [connection, setConnection] = useState("");
   useEffect(() => {
-    let source: EventSource, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, busy = false, again = false;
+    let stopped = false, busy = false, again = false;
     async function load() {
       if (busy) { again = true; return; }
       busy = true;
       try { do { again = false; if (!stopped) await callback.current(); } while (again && !stopped); }
       finally { busy = false; }
     }
-    function connect() {
-      source = new EventSource("/api/admin/isolates/events" + (network ? "?network=true" : ""));
-      source.onopen = () => setConnection("Live updates connected");
-      source.onerror = () => setConnection("Updates reconnecting…");
-      source.addEventListener("refresh", () => { void load(); });
-      source.addEventListener("denied", () => { stopped = true; source.close(); setConnection("Login expired. Sign in again."); window.dispatchEvent(new Event("cjudge-session-expired")); });
-      source.addEventListener("reconnect", () => { source.close(); setConnection("Updates reconnecting…"); timer = setTimeout(connect, 3000); });
-    }
-    connect();
-    return () => { stopped = true; source.close(); if (timer) clearTimeout(timer); };
+    const url = "/api/admin/isolates/events" + (network ? "?network=true" : "");
+    const stream = streams.get(url) ?? openStream(url);
+    const listener: Listener = { refresh: () => { void load(); }, status: setConnection };
+    stream.listeners.add(listener);
+    setConnection(stream.status);
+    if (stream.refreshed) void load(); // The server sends its first refresh only when a stream opens.
+    return () => { stopped = true; stream.listeners.delete(listener); if (!stream.listeners.size) stream.close(); };
   }, [network]);
   return connection;
 }
