@@ -1,4 +1,4 @@
-"""Run with: docker compose run --rm -v ./tests:/app/tests:ro api python tests/identity_gate.py"""
+"""Run with: docker compose run --rm -v ./tests:/app/tests:ro api python tests/gates/identity_gate.py"""
 
 import json
 import os

@@ -1,4 +1,4 @@
-"""M26 real-isolate gate: docker compose run --rm judge python tests/cpp17_gate.py."""
+"""M26 real-isolate gate: docker compose run --rm judge python tests/gates/cpp17_gate.py."""
 from cjudge import runner
 from cjudge.tasks.authoring import GenerationConfig, compile_source, generate_case
 from cjudge.tasks.bundle import build, parse

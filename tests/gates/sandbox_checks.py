@@ -1,4 +1,4 @@
-"""M1 gate: docker compose run --rm judge python tests/sandbox_checks.py -v."""
+"""M1 gate: docker compose run --rm judge python tests/gates/sandbox_checks.py -v."""
 
 from dataclasses import replace
 from pathlib import Path
