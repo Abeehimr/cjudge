@@ -1,6 +1,59 @@
 # cJudge
 
-Offline C and C++ lab judge. Run all commands from this folder.
+**An offline judge for C and C++ programming labs.**
+
+Students open a browser on the lab network, read the tasks and submit code. cJudge compiles it, runs it against your test cases in a sandbox, and keeps the marks. It runs on one Linux server, and labs need no internet.
+
+![A graded submission with source code, marks and a result for each test case](docs/imgs/submission-details.png)
+
+## Features
+
+**For students**
+- Read tasks and submit `.c` or `.cpp` files from the browser
+- See status, compiler errors and announcements live
+- Review source, marks and failed test cases after release
+
+**For teachers**
+- Reuse tasks across labs, with pasted, uploaded or generated test cases
+- Score all-or-nothing or by test cases passed, with exact, token or Python checkers
+- Schedule, extend, stop and reopen labs
+- Fix a task mid-lab and rejudge everyone
+- Give TAs their own accounts, review pages and marks
+- Show a live scoreboard, export marks as CSV, archive a lab as ZIP
+
+**For fair labs**
+- Run every program in a sandbox with no network and with time and memory limits
+- Tie each student to one browser, and optionally one IP address
+- Freeze a student, block a computer, and keep a log of staff actions
+
+## Screenshots
+
+**Submission history with compiler feedback**
+
+![Submission history showing a compile error, a failed attempt and passed attempts](docs/imgs/submission-history-after-release.png)
+
+**A failed test case, after results are released**
+
+![Failed test case comparing input, expected output and actual output](docs/imgs/WA-case.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    Browser -->|HTTPS| Web[nginx + React]
+    Web --> API[FastAPI]
+    API <--> DB[(PostgreSQL)]
+    DB <--> Worker[Judge worker]
+    Worker --> Sandbox[isolate sandbox]
+```
+
+A submission is saved first, then queued. A worker picks it up, compiles it, runs each test case in the sandbox and stores the result. More in [Architecture](docs/architecture.md).
+
+---
+
+## Contents
+
+Run all commands from this folder. New here? Start with [Install](#install).
 
 **Use it**
 - [Daily commands](#daily-commands)
