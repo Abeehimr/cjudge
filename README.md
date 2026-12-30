@@ -6,6 +6,17 @@ Students open a browser on the lab network, read the tasks and submit code. cJud
 
 ![Lab scoreboard with ranks, marks and solve times for each task](docs/imgs/admin-scoreboard.png)
 
+## Used in real labs
+
+In its first term, October to December 2026, cJudge ran 8 graded university labs:
+
+- **6,700+ submissions** from **135 students**
+- **120,000+ test case runs**
+- **39 tasks**, with up to 107 students submitting in one lab
+- **10 TAs** reviewing and marking
+
+It is also load tested with 150 simulated students at once.
+
 ## Features
 
 **For students**
