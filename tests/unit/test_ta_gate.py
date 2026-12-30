@@ -217,7 +217,7 @@ def test_ta_accounts_lab_scope_ownership_and_archive(ta_database, tmp_path, monk
                 assert fresh_ta.post(path, json={'identifier': 'helper2', 'password': 'wrong'},
                     headers={'Origin': ORIGIN}).status_code == 401
             assert fresh_ta.post('/api/auth/login', json={'identifier': 'helper2',
-                'password': 'M23-new-ta-password'}, headers={'Origin': ORIGIN}).status_code == 401
+                'password': 'M23-new-ta-password'}, headers={'Origin': ORIGIN}).status_code == 429
             with identity.engine().begin() as conn:
                 conn.execute(sa.delete(identity.login_attempts).where(identity.login_attempts.c.identifier == 'HELPER2'))
             assert login(fresh_ta, 'helper2', 'M23-new-ta-password')['role'] == 'ta'

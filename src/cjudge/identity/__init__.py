@@ -8,6 +8,7 @@ from functools import lru_cache
 import getpass
 import hashlib
 import io
+import math
 import os
 from pathlib import Path
 import re
@@ -17,7 +18,7 @@ from threading import BoundedSemaphore
 from uuid import UUID, uuid4
 
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, VerificationError
+from argon2.exceptions import VerifyMismatchError
 from cryptography.fernet import Fernet, InvalidToken
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -137,11 +138,19 @@ def generate_password() -> str:
     return "".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(6))
 
 
+def clear_login_lock(conn: sa.Connection, account_id: UUID) -> None:
+    # Skip a row held by a login in progress: that login may be waiting for this account's lock.
+    held = (sa.select(login_attempts.c.identifier).join(accounts, accounts.c.username == login_attempts.c.identifier)
+            .where(accounts.c.id == account_id).with_for_update(of=login_attempts, skip_locked=True))
+    conn.execute(sa.delete(login_attempts).where(login_attempts.c.identifier.in_(held)))
+
+
 def rotate_student_password(conn: sa.Connection, account_id: UUID, active: Fernet) -> str:
     password = generate_password()
     conn.execute(sa.update(accounts).where(accounts.c.id == account_id, accounts.c.role == "student").values(
         password_hash=hash_password(password), encrypted_password=active.encrypt(password.encode())))
     conn.execute(sa.delete(sessions).where(sessions.c.account_id == account_id))
+    clear_login_lock(conn, account_id)
     publish(conn, account_id=account_id)
     return password
 
@@ -155,7 +164,7 @@ def verify_password(hashed: str, password: str) -> bool:
     try:
         with _hash_slots:
             return _hasher.verify(hashed, password)
-    except (VerifyMismatchError, VerificationError):
+    except VerifyMismatchError:  # Other errors, such as low memory, are not a wrong password.
         return False
 
 
@@ -187,6 +196,7 @@ def reset_admin(password: str) -> None:
         admin = conn.execute(sa.select(accounts.c.id).where(accounts.c.role == "admin")).scalar_one()
         conn.execute(sa.update(accounts).where(accounts.c.id == admin).values(password_hash=hash_password(password)))
         conn.execute(sa.delete(sessions).where(sessions.c.account_id == admin))
+        clear_login_lock(conn, admin)
         publish(conn, account_id=admin)
         audit(conn, "admin_password_reset", subject_id=admin)
 
@@ -281,7 +291,8 @@ def token_digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def authenticate(role: str | None, identifier: str, password: str) -> tuple[dict, str] | None:
+def authenticate(role: str | None, identifier: str, password: str) -> tuple[dict, str] | int | None:
+    """Return the account and token, None for wrong credentials, or the seconds left on a login lock."""
     normalized = normalize_username(identifier)
     throttle_key = normalized
     with engine().begin() as conn:
@@ -298,7 +309,7 @@ def authenticate(role: str | None, identifier: str, password: str) -> tuple[dict
             failures = attempt["failures"]
         if failures >= 5:
             audit(conn, "login_throttled", detail={"identifier": throttle_key})
-            return None
+            return max(1, math.ceil((attempt["window_start"] + LOGIN_WINDOW - start).total_seconds()))
         query = sa.select(accounts).where(accounts.c.username == normalized, accounts.c.active)
         if role is not None:
             query = query.where(accounts.c.role == role)

@@ -5,6 +5,7 @@ from uuid import UUID
 import os
 import secrets
 
+from argon2.exceptions import VerificationError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from cryptography.fernet import InvalidToken
 from pydantic import BaseModel, ConfigDict, Field
@@ -157,6 +158,11 @@ def _login(role: str | None, body: LoginInput, request: Request, response: Respo
         result = store.authenticate(role, body.identifier, body.password)
     except ValueError:
         result = None
+    except VerificationError as exc:
+        raise HTTPException(503, "Server is busy. Your password was not checked. Try again.") from exc
+    if isinstance(result, int):
+        raise HTTPException(429, f"Too many wrong passwords. Your account is locked for {-(-result // 60)} more min. "
+                            "Wait, then try again, or ask staff for a new password.", headers={"Retry-After": str(result)})
     if not result:
         raise HTTPException(401, "Invalid credentials")
     account, token = result
@@ -236,6 +242,7 @@ def reset_ta_password(ta_id: UUID, body: TAPasswordInput, account: dict = Depend
         conn.execute(sa.update(store.accounts).where(store.accounts.c.id == ta_id)
                      .values(password_hash=store.hash_password(body.password)))
         conn.execute(sa.delete(store.sessions).where(store.sessions.c.account_id == ta_id))
+        store.clear_login_lock(conn, ta_id)
         store.audit(conn, "ta_password_reset", account["id"], ta_id)
         publish(conn, account_id=ta_id)
         return ta_row(conn, ta_id)

@@ -50,7 +50,7 @@ def main():
     other_roll = f"TEST{suffix}B"
     admin_created = False
     test_ids = []
-    attempt_keys = [f"student:{roll}", f"student:{other_roll}", f"student:TESTUNKNOWN{suffix}", "admin:ADMIN"]
+    attempt_keys = [roll, other_roll, f"TESTUNKNOWN{suffix}", "ADMIN"]
     assert call("/auth/session")[0] == 401
     with store.engine().connect() as conn:
         admin_id = conn.execute(sa.select(store.accounts.c.id).where(store.accounts.c.role == "admin")).scalar_one_or_none()
@@ -182,12 +182,13 @@ def main():
         assert call("/auth/logout", "POST", None, student_cookie, student_session["csrf_token"])[0] == 204
         assert call("/auth/session", cookie=student_cookie)[0] == 401
         unknown = f"TESTUNKNOWN{suffix}"
-        for _ in range(6):
+        for _ in range(5):
             assert login("student", unknown, "bad")[0] == 401
+        assert login("student", unknown, "bad")[0] == 429
         with store.engine().connect() as conn:
             assert conn.execute(sa.select(sa.func.count()).select_from(store.audit_events)
                                 .where(store.audit_events.c.action == "login_throttled",
-                                       store.audit_events.c.detail["identifier"].as_string() == f"student:{unknown}")).scalar_one() >= 1
+                                       store.audit_events.c.detail["identifier"].as_string() == unknown)).scalar_one() >= 1
         if admin_created:
             replacement = "AdminReplacement-" + secrets.token_urlsafe(16)
             store.reset_admin(replacement)
@@ -202,7 +203,7 @@ def main():
             conn.execute(sa.delete(store.audit_events).where(sa.or_(store.audit_events.c.actor_id.in_(ids),
                                                                     store.audit_events.c.subject_id.in_(ids))))
             conn.execute(sa.delete(store.audit_events).where(
-                store.audit_events.c.detail["identifier"].as_string() == f"student:TESTUNKNOWN{suffix}"))
+                store.audit_events.c.detail["identifier"].as_string() == f"TESTUNKNOWN{suffix}"))
             conn.execute(sa.delete(store.accounts).where(store.accounts.c.id.in_(ids)))
             conn.execute(sa.delete(store.login_attempts).where(store.login_attempts.c.identifier.in_(attempt_keys)))
 

@@ -43,6 +43,8 @@ docker compose run --rm -v ./tests:/app/tests:ro api python tests/gates/<NAME>_g
 
 `<NAME>`: `identity`, `tasks`, `labs`, `submissions`, `marks`, `release`, `ta_review`, `concurrent_labs`, `authoring`.
 
+`identity` needs the API running: `docker compose up -d api`.
+
 Sandbox gates need the worker stopped first:
 
 ```sh
@@ -67,7 +69,6 @@ docker compose --profile judging up -d worker
 
 The app moved on and these scripts were not updated. The app behaviour is correct.
 
-- `identity`: expects an old login-throttle name.
 - `submissions`: enrolls one student in two unreleased labs, which is no longer allowed.
 - `judging`: the last check (Isolates live updates) sends an outdated `Host` header. Earlier checks pass.
 - `authoring --sandbox`: calls the judge without a lab. It passes without `--sandbox`.
@@ -78,7 +79,7 @@ The app moved on and these scripts were not updated. The app behaviour is correc
 python scripts/acceptance.py /tmp/results.json --performance-only
 ```
 
-It uses a temporary Compose project and stops the running sandbox services until it finishes. Use `--performance-only`: the full run stops at the failing `identity` gate.
+It uses a temporary Compose project and stops the running sandbox services until it finishes. Use `--performance-only`: the full run stops at the failing `submissions` gate.
 
 ## Changing things
 
