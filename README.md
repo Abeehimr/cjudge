@@ -4,7 +4,7 @@
 
 Students open a browser on the lab network, read the tasks and submit code. cJudge compiles it, runs it against your test cases in a sandbox, and keeps the marks. It runs on one Linux server, and labs need no internet.
 
-![A graded submission with source code, marks and a result for each test case](docs/imgs/submission-details.png)
+![Lab scoreboard with ranks, marks and solve times for each task](docs/imgs/admin-scoreboard.png)
 
 ## Features
 
@@ -28,13 +28,35 @@ Students open a browser on the lab network, read the tasks and submit code. cJud
 
 ## Screenshots
 
-**Submission history with compiler feedback**
+Names, roll numbers and IP addresses are made up.
 
-![Submission history showing a compile error, a failed attempt and passed attempts](docs/imgs/submission-history-after-release.png)
+**Labs**
+
+![All labs with their status, start time and deadline](docs/imgs/admin-labs.png)
+
+**A task**
+
+![Task page with statement, limits and sample input and output](docs/imgs/admin-task.png)
+
+**Submissions, live during a lab**
+
+![Submission list with passed, partial, failed and compile error results](docs/imgs/admin-submissions.png)
+
+**A graded submission**
+
+![Submission with source code, marks and a result for each test case](docs/imgs/submission-details.png)
 
 **A failed test case, after results are released**
 
 ![Failed test case comparing input, expected output and actual output](docs/imgs/WA-case.png)
+
+**TA marks next to automatic marks**
+
+![TA review list with automatic, TA and combined marks](docs/imgs/admin-reviews.png)
+
+**Task library**
+
+![Reusable tasks with their number of test cases](docs/imgs/admin-library.png)
 
 ## How it works
 
