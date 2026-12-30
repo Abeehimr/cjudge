@@ -483,17 +483,17 @@ def main() -> None:
             'import socket; print(socket.gethostbyname("web"))', capture=True).strip()))
         report['transport'] = 'HTTPS to internal nginx bridge, verified localhost certificate/Host/Origin'
         if not options.performance_only:
-            dc('exec', '-T', 'api', 'python', 'tests/identity_gate.py')
+            dc('exec', '-T', 'api', 'python', 'tests/gates/identity_gate.py')
             for name in ('tasks', 'labs', 'submissions', 'release'):
-                dc('exec', '-T', 'api', 'python', f'tests/{name}_gate.py')
+                dc('exec', '-T', 'api', 'python', f'tests/gates/{name}_gate.py')
             for name in ('sandbox_checks', 'sandbox_parallel', 'judging_gate', 'marks_gate', 'authoring_gate'):
                 arguments = ['--sandbox'] if name in ('marks_gate', 'authoring_gate') else []
                 dc('run', '--rm', '-e', 'CJUDGE_SANDBOX_INSTANCES=2', '-e', 'TMPDIR=/var/lib/cjudge-authoring',
                     '-v', './migrations:/app/migrations:ro', '-v', './alembic.ini:/app/alembic.ini:ro',
-                    'worker', 'python', f'tests/{name}.py', *arguments)
+                    'worker', 'python', f'tests/gates/{name}.py', *arguments)
         report['module_gates_passed'] = None if options.performance_only else True
         dc('--profile', 'judging', 'up', '-d', '--no-build', 'worker')
-        state = json.loads(dc('exec', '-T', 'api', 'python', 'tests/deployment_seed.py', capture=True))
+        state = json.loads(dc('exec', '-T', 'api', 'python', 'tests/gates/deployment_seed.py', capture=True))
         if options.heartbeats:
             with socket.create_connection((WEB_ADDRESS, 8443)) as probe:
                 address = str(ipaddress.ip_address(probe.getsockname()[0]))

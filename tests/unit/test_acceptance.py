@@ -9,7 +9,7 @@ import pytest
 
 def test_idle_connection_retry_requires_safe_request() -> None:
     with patch('ssl.create_default_context'):
-        namespace = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'scripts/acceptance.py'))
+        namespace = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/acceptance.py'))
     client_class = namespace['Client']
     response = MagicMock(status=200)
     response.read.return_value = b'{}'
@@ -31,7 +31,7 @@ def test_idle_connection_retry_requires_safe_request() -> None:
 
 def test_performance_summary_uses_nearest_rank_and_memory_units() -> None:
     with patch('ssl.create_default_context'):
-        namespace = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'scripts/acceptance.py'))
+        namespace = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/acceptance.py'))
     assert namespace['metrics'](list(range(1, 101))) == {
         'requests': 100, 'p50_ms': 50, 'p95_ms': 95, 'p99_ms': 99}
     assert namespace['memory_bytes']('1.5GiB') == 1610612736
@@ -39,7 +39,7 @@ def test_performance_summary_uses_nearest_rank_and_memory_units() -> None:
 
 def test_resource_sampler_records_database_waits_without_query_text() -> None:
     with patch('ssl.create_default_context'):
-        namespace = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'scripts/acceptance.py'))
+        namespace = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/acceptance.py'))
     stop, peaks = MagicMock(), {}
     stop.is_set.side_effect = [False, True]
     results = [SimpleNamespace(returncode=0, stdout='test-api-1|125.0%|1MiB / 1GiB\n'),

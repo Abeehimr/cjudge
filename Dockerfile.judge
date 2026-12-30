@@ -19,4 +19,4 @@ COPY tests /app/tests
 ENV PYTHONPATH=/app/src
 WORKDIR /app
 ENTRYPOINT ["sh", "/usr/local/bin/judge-entrypoint"]
-CMD ["python", "tests/sandbox_checks.py", "-v"]
+CMD ["python", "tests/gates/sandbox_checks.py", "-v"]
