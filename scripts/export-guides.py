@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDES = ROOT / "docs" / "guides"
+GUIDES = ROOT / "docs"
 
 
 def embed_image(match: re.Match[str]) -> str:
